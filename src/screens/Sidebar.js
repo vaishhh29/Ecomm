@@ -1,85 +1,140 @@
-// components/Sidebar.js
 import React from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  TouchableOpacity, 
-  Image, 
-  Modal, 
-  ScrollView 
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Image,
+  ScrollView,
+  Alert
 } from 'react-native';
+import { DrawerContentScrollView } from '@react-navigation/drawer';
+import { useAuth } from '../context/AuthContext';
+import { CommonActions } from '@react-navigation/native';
 
-const Sidebar = ({ isOpen, onClose, onScreenChange }) => {
-  // Updated menu items with emojis instead of icons
-  const menuItems = [
-    { name: 'Dashboard', emoji: '📊', label: 'Dashboard' },
-    { name: 'AddCategory', emoji: '📁', label: 'Add Categories' },
-    { name: 'AddProduct', emoji: '📦', label: 'Add Product' },
-    { name: 'AddStock', emoji: '🏬', label: 'Add Stock' },
-    { name: 'History', emoji: '📜', label: 'History' },
-    { name: 'Logout', emoji: '🚪', label: 'Logout' }
-  ];
+const Sidebar = (props) => {
+  const { navigation } = props;
+  const { logout, user } = useAuth();
+
+  const navigateToScreen = (screenName) => {
+    if (screenName === 'Logout') {
+      // Show confirmation dialog
+      Alert.alert(
+        "Logout",
+        "Are you sure you want to logout?",
+        [
+          {
+            text: "Cancel",
+            style: "cancel"
+          },
+          {
+            text: "Logout", 
+            onPress: handleLogout
+          }
+        ]
+      );
+      return;
+    }
+    
+    // For regular screens, navigate through the stack
+    navigation.closeDrawer();
+    navigation.navigate('MainStack', { screen: screenName });
+  };
+
+  const handleLogout = async () => {
+    try {
+      // Call the logout method from AuthContext
+      await logout();
+      
+      // Reset navigation and go to Login
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [{ name: 'Login' }],
+        })
+      );
+    } catch (error) {
+      console.error('Logout error:', error);
+      Alert.alert('Error', 'Failed to logout. Please try again.');
+    }
+  };
 
   return (
-    <Modal
-      visible={isOpen}
-      transparent={true}
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <View style={styles.overlay}>
-        <View style={styles.sidebar}>
-          <View style={styles.profileContainer}>
-            <Image
-              source={{ uri: 'https://via.placeholder.com/100' }}
-              style={styles.profileImage}
-            />
-            <Text style={styles.profileName}>Admin</Text>
-            <Text style={styles.profileEmail}>admin@blinkit.com</Text>
-          </View>
-          
-          <ScrollView style={styles.menuContainer}>
-            {menuItems.map((item, index) => (
-              <TouchableOpacity
-                key={index}
-                style={styles.menuItem}
-                onPress={() => onScreenChange(item.name)}
-              >
-                <Text style={styles.menuEmoji}>{item.emoji}</Text>
-                <Text style={styles.menuText}>{item.label || item.name}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+    <DrawerContentScrollView {...props}>
+      <View style={styles.sidebar}>
+        <View style={styles.profileContainer}>
+          <Image
+            source={require('../assets/profile.png')}
+            style={styles.profileImage}
+          />
+          <Text style={styles.profileName}>{user?.name || 'Admin'}</Text>
+          <Text style={styles.profileEmail}>{user?.email || 'admin@blinkit.com'}</Text>
         </View>
         
-        <TouchableOpacity 
-          style={styles.closeArea}
-          onPress={onClose}
-          activeOpacity={1}
-        />
+        <ScrollView style={styles.menuContainer}>
+          {/* Dashboard */}
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => navigateToScreen('Dashboard')}
+          >
+            <Text style={styles.menuEmoji}>📊</Text>
+            <Text style={styles.menuText}>Dashboard</Text>
+          </TouchableOpacity>
+
+          {/* Add Categories */}
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => navigateToScreen('AddCategory')}
+          >
+            <Text style={styles.menuEmoji}>📁</Text>
+            <Text style={styles.menuText}>Add Categories</Text>
+          </TouchableOpacity>
+
+          {/* Add Product */}
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => navigateToScreen('AddProduct')}
+          >
+            <Text style={styles.menuEmoji}>📦</Text>
+            <Text style={styles.menuText}>Add Product</Text>
+          </TouchableOpacity>
+
+          {/* Add Stock */}
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => navigateToScreen('AddStock')}
+          >
+            <Text style={styles.menuEmoji}>🏬</Text>
+            <Text style={styles.menuText}>Add Stock</Text>
+          </TouchableOpacity>
+
+          {/* History */}
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => navigateToScreen('History')}
+          >
+            <Text style={styles.menuEmoji}>📜</Text>
+            <Text style={styles.menuText}>History</Text>
+          </TouchableOpacity>
+
+          {/* Logout */}
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => navigateToScreen('Logout')}
+          >
+            <Text style={styles.menuEmoji}>🚪</Text>
+            <Text style={styles.menuText}>Logout</Text>
+          </TouchableOpacity>
+        </ScrollView>
       </View>
-    </Modal>
+    </DrawerContentScrollView>
   );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    flexDirection: 'row',
-  },
   sidebar: {
-    width: '70%',
-    backgroundColor: '#fff',
-    shadowColor: '#000',
-    shadowOffset: { width: 2, height: 0 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 10,
-  },
-  closeArea: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: '#fff',
   },
   profileContainer: {
     padding: 20,
@@ -103,6 +158,7 @@ const styles = StyleSheet.create({
     color: '#666',
   },
   menuContainer: {
+    flex: 1,
     paddingTop: 10,
   },
   menuItem: {

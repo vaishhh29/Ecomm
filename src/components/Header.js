@@ -1,15 +1,21 @@
 // components/Header.js
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialIcons';
 
-const Header = ({ title, onMenuPress }) => {
+const Header = ({ title, onMenuPress, showBackButton, onBackPress }) => {
   return (
     <View style={styles.header}>
-      <TouchableOpacity onPress={onMenuPress} style={styles.menuButton}>
-        <Icon name="menu" size={28} color="#333" />
-      </TouchableOpacity>
+      {showBackButton ? (
+        <TouchableOpacity style={styles.iconButton} onPress={onBackPress}>
+          <Text style={styles.iconText}>←</Text>
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity style={styles.iconButton} onPress={onMenuPress}>
+          <Text style={styles.iconText}>☰</Text>
+        </TouchableOpacity>
+      )}
       <Text style={styles.title}>{title}</Text>
+      <View style={styles.spacer} />
     </View>
   );
 };
@@ -17,21 +23,28 @@ const Header = ({ title, onMenuPress }) => {
 const styles = StyleSheet.create({
   header: {
     height: 60,
-    backgroundColor: '#fff',
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#fff',
     paddingHorizontal: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-    elevation: 2,
+    elevation: 3,
   },
-  menuButton: {
-    marginRight: 15,
-    padding: 5,
+  iconButton: {
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  iconText: {
+    fontSize: 24,
   },
   title: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: 'bold',
+    marginLeft: 10,
+  },
+  spacer: {
+    width: 40,
   },
 });
 

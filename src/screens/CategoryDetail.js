@@ -142,7 +142,10 @@ const CategoryDetail = ({ category, onProductSelect }) => {
 
   return (
     <View style={styles.container}>
-      <Header title={categoryData.name} onMenuPress={() => {}} />
+      <Header 
+        title="Category" 
+        onMenuPress={() => navigation.openDrawer()} 
+      />
       
       <View style={styles.categoryInfo}>
         <Image 

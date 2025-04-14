@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import Header from '../components/Header';
 
-const OrderCard = ({ order }) => {
+const OrderCard = ({ order, navigation }) => {
   return (
     <View style={styles.orderCard}>
       <View style={styles.orderHeader}>
@@ -46,18 +46,30 @@ const OrderCard = ({ order }) => {
       </View>
 
       <View style={styles.orderFooter}>
-        <TouchableOpacity style={styles.addressButton}>
+        <TouchableOpacity 
+          style={styles.addressButton}
+          onPress={() => navigation.navigate('OrderAddress', { order })}
+        >
           <Text style={styles.emojiIcon}>📍</Text>
           <Text style={styles.addressButtonText}>Address & Directions</Text>
         </TouchableOpacity>
         <View style={styles.actionButtons}>
-          <TouchableOpacity style={[styles.actionButton, styles.deliveryButton]}>
+          <TouchableOpacity 
+            style={[styles.actionButton, styles.deliveryButton]}
+            onPress={() => navigation.navigate('TakeDelivery', { order })}
+          >
             <Text style={styles.actionButtonText}>Take Delivery</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionButton, styles.storeButton]}>
+          <TouchableOpacity 
+            style={[styles.actionButton, styles.storeButton]}
+            onPress={() => navigation.navigate('TakeOnStore', { order })}
+          >
             <Text style={styles.actionButtonText}>Take On Store</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionButton, styles.cancelButton]}>
+          <TouchableOpacity 
+            style={[styles.actionButton, styles.cancelButton]}
+            onPress={() => navigation.navigate('CancelOrder', { order })}
+          >
             <Text style={[styles.actionButtonText, styles.cancelButtonText]}>Cancel</Text>
           </TouchableOpacity>
         </View>
@@ -66,7 +78,7 @@ const OrderCard = ({ order }) => {
   );
 };
 
-const Dashboard = () => {
+const Dashboard = ({ navigation }) => {
   const [isShopOpen, setIsShopOpen] = useState(true);
   const [isDoorDelivery, setIsDoorDelivery] = useState(true);
   const [isOnSiteDelivery, setIsOnSiteDelivery] = useState(true);
@@ -118,7 +130,10 @@ const Dashboard = () => {
 
   return (
     <View style={styles.container}>
-      <Header title="Dashboard" onMenuPress={() => {}} />
+      <Header 
+        title="Dashboard" 
+        onMenuPress={() => navigation.openDrawer()} 
+      />
       
       <ScrollView style={styles.content}>
         <View style={styles.toggleContainer}>
@@ -154,10 +169,18 @@ const Dashboard = () => {
           </View>
         </View>
 
-        <Text style={styles.sectionTitle}>Today's Orders</Text>
+        <View style={styles.headerActions}>
+          <Text style={styles.sectionTitle}>Today's Orders</Text>
+          <TouchableOpacity 
+            style={styles.addButton}
+            onPress={() => navigation.navigate('AddOrder')}
+          >
+            <Text style={styles.addButtonText}>+ Add Order</Text>
+          </TouchableOpacity>
+        </View>
         
         {orders.map(order => (
-          <OrderCard key={order.id} order={order} />
+          <OrderCard key={order.id} order={order} navigation={navigation} />
         ))}
       </ScrollView>
     </View>
@@ -197,10 +220,25 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#666',
   },
+  headerActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 15,
+  },
   sectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    marginBottom: 15,
+  },
+  addButton: {
+    backgroundColor: '#2e8b57',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 5,
+  },
+  addButtonText: {
+    color: '#fff',
+    fontWeight: '500',
   },
   orderCard: {
     backgroundColor: '#fff',

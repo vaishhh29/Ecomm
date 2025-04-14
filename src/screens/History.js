@@ -3,28 +3,11 @@ import {
   View, 
   Text, 
   StyleSheet, 
-  FlatList, 
   TouchableOpacity, 
   ScrollView
 } from 'react-native';
 import { Calendar } from 'react-native-calendars';
-
-// Header component with hamburger menu using emoji instead of icon
-const Header = ({ title, onMenuPress }) => {
-  return (
-    <View style={styles.header}>
-      <TouchableOpacity onPress={onMenuPress} style={styles.menuButton}>
-        <Text style={styles.emoji}>☰</Text>
-      </TouchableOpacity>
-      <Text style={styles.headerTitle}>{title}</Text>
-      <View style={styles.profileContainer}>
-        <TouchableOpacity style={styles.profileButton}>
-          <Text style={styles.emoji}>👤</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-};
+import Header from '../components/Header';
 
 // Order Card component
 const OrderCard = ({ order }) => {
@@ -84,7 +67,6 @@ const OrderCard = ({ order }) => {
 // Main History Screen component
 const History = ({ navigation }) => {
   const [selectedDate, setSelectedDate] = useState('');
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   
   // Sample order data
   const orders = [
@@ -170,7 +152,7 @@ const History = ({ navigation }) => {
     <View style={styles.container}>
       <Header 
         title="Order History" 
-        onMenuPress={() => setIsMenuOpen(!isMenuOpen)}
+        onMenuPress={() => navigation.openDrawer()}
       />
       
       <ScrollView style={styles.content}>
@@ -207,71 +189,6 @@ const History = ({ navigation }) => {
           ))}
         </View>
       </ScrollView>
-      
-      {/* Sidebar Menu - will show conditionally */}
-      {isMenuOpen && (
-        <View style={styles.sidebar}>
-          <View style={styles.profileSection}>
-            <View style={styles.profileImage}>
-              <Text style={styles.profileInitial}>A</Text>
-            </View>
-            <Text style={styles.profileName}>Admin User</Text>
-            <Text style={styles.profileEmail}>admin@blinkitclone.com</Text>
-          </View>
-          
-          <View style={styles.menuItems}>
-            <TouchableOpacity 
-              style={styles.menuItem}
-              onPress={() => {
-                navigation.navigate('Dashboard');
-                setIsMenuOpen(false);
-              }}
-            >
-              <Text style={styles.emoji}>📊</Text>
-              <Text style={styles.menuText}>Dashboard</Text>
-            </TouchableOpacity>
-            
-            <TouchableOpacity style={styles.menuItem}>
-              <Text style={styles.emoji}>🏷️</Text>
-              <Text style={styles.menuText}>Add Categories</Text>
-            </TouchableOpacity>
-            
-            <TouchableOpacity style={styles.menuItem}>
-              <Text style={styles.emoji}>➕</Text>
-              <Text style={styles.menuText}>Add Product</Text>
-            </TouchableOpacity>
-            
-            <TouchableOpacity style={styles.menuItem}>
-              <Text style={styles.emoji}>📦</Text>
-              <Text style={styles.menuText}>Add Stock</Text>
-            </TouchableOpacity>
-            
-            <TouchableOpacity 
-              style={[styles.menuItem, styles.activeMenuItem]}
-              onPress={() => {
-                setIsMenuOpen(false);
-              }}
-            >
-              <Text style={[styles.emoji, styles.activeEmoji]}>🕒</Text>
-              <Text style={[styles.menuText, styles.activeMenuText]}>History</Text>
-            </TouchableOpacity>
-            
-            <TouchableOpacity style={[styles.menuItem, styles.logoutItem]}>
-              <Text style={[styles.emoji, styles.logoutEmoji]}>🚪</Text>
-              <Text style={[styles.menuText, styles.logoutText]}>Logout</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
-      
-      {/* Overlay to close sidebar when clicked outside */}
-      {isMenuOpen && (
-        <TouchableOpacity 
-          style={styles.overlay}
-          activeOpacity={0.5}
-          onPress={() => setIsMenuOpen(false)}
-        />
-      )}
     </View>
   );
 };
@@ -280,35 +197,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#fff',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    zIndex: 1,
-  },
-  menuButton: {
-    padding: 8,
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginLeft: 16,
-  },
-  profileContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  profileButton: {
-    padding: 8,
   },
   content: {
     flex: 1,
@@ -455,100 +343,10 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     fontSize: 12,
   },
-  // Sidebar styles
-  sidebar: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: '70%',
-    backgroundColor: '#fff',
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 2, height: 0 },
-    shadowOpacity: 0.2,
-    shadowRadius: 5,
-    zIndex: 10,
-  },
-  overlay: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    zIndex: 5,
-  },
-  profileSection: {
-    alignItems: 'center',
-    padding: 24,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  profileImage: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: '#FFC300',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  profileInitial: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#fff',
-  },
-  profileName: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 4,
-  },
-  profileEmail: {
-    fontSize: 14,
-    color: '#666',
-  },
-  menuItems: {
-    flex: 1,
-    paddingTop: 8,
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-  },
-  activeMenuItem: {
-    backgroundColor: '#FFF9E6',
-  },
   emoji: {
     fontSize: 20,
     width: 24,
     textAlign: 'center',
-  },
-  activeEmoji: {
-    color: '#FFC300',
-  },
-  logoutEmoji: {
-    color: '#F44336',
-  },
-  menuText: {
-    marginLeft: 32,
-    fontSize: 16,
-    color: '#333',
-  },
-  activeMenuText: {
-    fontWeight: '600',
-    color: '#FFC300',
-  },
-  logoutItem: {
-    borderTopWidth: 1,
-    borderTopColor: '#f0f0f0',
-    marginTop: 'auto',
-  },
-  logoutText: {
-    color: '#F44336',
   },
 });
 

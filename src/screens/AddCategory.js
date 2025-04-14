@@ -12,6 +12,7 @@ import {
   Image
 } from 'react-native';
 import Header from '../components/Header';
+import { useNavigation } from '@react-navigation/native';
 
 const CategoryCard = ({ category, onPress }) => {
   return (
@@ -99,7 +100,8 @@ const AddCategoryModal = ({ visible, onClose, onSave }) => {
   );
 };
 
-const AddCategory = ({ onCategorySelect }) => {
+const AddCategory = ({ route }) => {
+  const navigation = useNavigation();
   const [modalVisible, setModalVisible] = useState(false);
   const [categories, setCategories] = useState([
     {
@@ -139,16 +141,24 @@ const AddCategory = ({ onCategorySelect }) => {
     setCategories([...categories, newCategory]);
   };
 
+  const handleCategorySelect = (category) => {
+    // Navigate to product list screen with the selected category
+    navigation.navigate('ProductList', { category });
+  };
+
   return (
     <View style={styles.container}>
-      <Header title="Add Categories" onMenuPress={() => {}} />
+      <Header 
+        title="Add Category" 
+        onMenuPress={() => navigation.openDrawer()} 
+      />
       
       <ScrollView style={styles.content}>
         {categories.map(category => (
           <CategoryCard 
             key={category.id} 
             category={category} 
-            onPress={onCategorySelect}
+            onPress={handleCategorySelect}
           />
         ))}
       </ScrollView>

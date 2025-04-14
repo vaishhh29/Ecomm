@@ -24,7 +24,10 @@ const ProductDetail = ({ product }) => {
 
   return (
     <View style={styles.container}>
-      <Header title={productData.name} onMenuPress={() => {}} />
+      <Header 
+              title="Dashboard" 
+              onMenuPress={() => navigation.openDrawer()} 
+            />
       
       <ScrollView style={styles.content}>
         <View style={styles.productInfo}>

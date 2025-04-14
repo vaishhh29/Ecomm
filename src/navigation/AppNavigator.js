@@ -1,82 +1,99 @@
 import React from 'react';
-import { Text, View, StyleSheet } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createDrawerNavigator } from '@react-navigation/drawer';
 
 // Import screens
-import SplashScreen from '../screens/SplashScreen';
+import Dashboard from '../screens/Dashboard';
+import AddCategory from '../screens/AddCategory';
+import CategoryDetail from '../screens/CategoryDetail';
+import ProductDetail from '../screens/ProductDetail';
+import AddProduct from '../screens/AddProduct';
+import AddStock from '../screens/AddStock';
+import History from '../screens/History';
+import Sidebar from '../screens/Sidebar';
 import LoginScreen from '../screens/LoginScreen';
+import SplashScreen from '../screens/SplashScreen';
 import SignupScreen from '../screens/SignupScreen';
-import DashboardScreen from '../screens/DashboardScreen';
-import HistoryScreen from '../screens/History';
-import ProfileScreen from '../screens/ProfileScreen';
+
+// Import Auth Provider
+import { AuthProvider, useAuth } from '../context/AuthContext';
 
 const Stack = createStackNavigator();
-const Tab = createBottomTabNavigator();
+const Drawer = createDrawerNavigator();
 
-// Main tabs at the bottom of the app
-const MainTabs = () => {
+const MainStack = () => {
   return (
-    <Tab.Navigator
-      screenOptions={({ route }) => ({
-        tabBarIcon: ({ focused, color, size }) => {
-          // Replace with emoji icons
-          let emoji;
-
-          if (route.name === 'Dashboard') {
-            emoji = '📊';
-          } else if (route.name === 'History') {
-            emoji = '📜';
-          } else if (route.name === 'Profile') {
-            emoji = '👤';
-          }
-
-          // Return the emoji in a Text component with styling
-          return (
-            <Text style={{ 
-              fontSize: size, 
-              color: color,
-              opacity: focused ? 1 : 0.7,
-            }}>
-              {emoji}
-            </Text>
-          );
-        },
-        tabBarActiveTintColor: '#FFC300',
-        tabBarInactiveTintColor: 'gray',
-      })}
+    <Stack.Navigator
+      screenOptions={{
+        headerShown: false,
+      }}
     >
-      <Tab.Screen 
-        name="Dashboard" 
-        component={DashboardScreen} 
-        options={{ headerShown: false }} 
-      />
-      <Tab.Screen 
-        name="History" 
-        component={HistoryScreen} 
-        options={{ headerShown: false }} 
-      />
-      <Tab.Screen 
-        name="Profile" 
-        component={ProfileScreen} 
-        options={{ headerShown: false }} 
-      />
-    </Tab.Navigator>
+      <Stack.Screen name="Dashboard" component={Dashboard} />
+      <Stack.Screen name="AddCategory" component={AddCategory} />
+      <Stack.Screen name="CategoryDetail" component={CategoryDetail} />
+      <Stack.Screen name="ProductDetail" component={ProductDetail} />
+      <Stack.Screen name="AddProduct" component={AddProduct} />
+      <Stack.Screen name="AddStock" component={AddStock} />
+      <Stack.Screen name="History" component={History} />
+      <Stack.Screen name="Signup" component={SignupScreen} />
+    </Stack.Navigator>
   );
 };
 
-// Main navigation structure
+// Main drawer navigation (with sidebar)
+const MainDrawer = () => {
+  return (
+    <Drawer.Navigator
+      drawerContent={(props) => <Sidebar {...props} />}
+      screenOptions={{
+        headerShown: false,
+        drawerType: 'front',
+        drawerStyle: {
+          width: '70%',
+        }
+      }}
+    >
+      <Drawer.Screen name="MainStack" component={MainStack} />
+    </Drawer.Navigator>
+  );
+};
+
+// Root navigator with authentication flow
+const RootNavigator = () => {
+  const { isAuthenticated } = useAuth();
+  
+  return (
+    <Stack.Navigator
+      screenOptions={{
+        headerShown: false
+      }}
+    >
+      <Stack.Screen name="Splash" component={SplashScreen} />
+      {isAuthenticated ? (
+        <Stack.Screen 
+          name="Main" 
+          component={MainDrawer}
+          options={{
+            gestureEnabled: false
+          }}
+        />
+      ) : (
+        <Stack.Screen name="Login" component={LoginScreen} />
+        
+      )}
+    </Stack.Navigator>
+  );
+};
+
+// App navigator with Auth Provider
 const AppNavigator = () => {
   return (
-    <NavigationContainer>
-      <Stack.Navigator initialRouteName="Splash">
-        <Stack.Screen name="Splash" component={SplashScreen} options={{ headerShown: false }} />
-        <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
-        <Stack.Screen name="Signup" component={SignupScreen} options={{ headerShown: false }} />
-        <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
-      </Stack.Navigator>
-    </NavigationContainer>
+    <AuthProvider>
+      <NavigationContainer>
+        <RootNavigator />
+      </NavigationContainer>
+    </AuthProvider>
   );
 };
 
