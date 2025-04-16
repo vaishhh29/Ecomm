@@ -488,8 +488,10 @@ const AddProduct = () => {
   };
 
   const handleProductSelect = (product) => {
-    // Handle product selection - could navigate to product details/edit screen
-    Alert.alert("Product Selected", `You selected ${product.name}`);
+    navigation.navigate('EditProduct', {
+      product: product,
+      categoryId: product.categoryId
+    });
   };
 
   const handleToggleStatus = (productId) => {

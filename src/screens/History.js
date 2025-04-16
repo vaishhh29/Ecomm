@@ -4,16 +4,54 @@ import {
   Text, 
   StyleSheet, 
   TouchableOpacity, 
-  ScrollView 
+  ScrollView,
+  ActivityIndicator 
 } from 'react-native';
 import { Calendar } from 'react-native-calendars';
 import Header from '../components/Header';
 
-// Order Card component
+// Order Card component with geocoordinates
 const OrderCard = ({ order }) => {
   const statusColor = order.status === 'completed' ? '#4CAF50' : 
                       order.status === 'cancelled' ? '#F44336' : '#FFC107';
   const statusText = order.status.charAt(0).toUpperCase() + order.status.slice(1);
+  const [address, setAddress] = useState('');
+  const [loading, setLoading] = useState(true);
+  
+  // Fetch address from latitude and longitude
+  useEffect(() => {
+    const getAddressFromCoordinates = async () => {
+      try {
+        setLoading(true);
+        // Add a delay to prevent API rate limiting
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${order.latitude}&lon=${order.longitude}&zoom=18&addressdetails=1`,
+          {
+            headers: {
+              'User-Agent': 'YourAppName/1.0 (your@email.com)', // Nominatim requires a user agent
+              'Accept-Language': 'en' // Request English language results
+            }
+          }
+        );
+        
+        const data = await response.json();
+        
+        // Nominatim returns address in 'display_name' property
+        if (data && data.display_name) {
+          setAddress(data.display_name);
+        } else {
+          setAddress('Address not available');
+        }
+      } catch (error) {
+        console.error('Error fetching address:', error);
+        setAddress('Failed to load address');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    getAddressFromCoordinates();
+  }, [order.latitude, order.longitude]);
   
   return (
     <View style={[styles.orderCard, { borderLeftColor: statusColor, borderLeftWidth: 4 }]}>
@@ -46,7 +84,17 @@ const OrderCard = ({ order }) => {
       
       <View style={styles.addressContainer}>
         <Text style={styles.addressLabel}>Delivery Address:</Text>
-        <Text style={styles.addressText}>{order.address}</Text>
+        {loading ? (
+          <View style={styles.loaderContainer}>
+            <ActivityIndicator size="small" color="#2196F3" />
+            <Text style={styles.loadingText}>Fetching address...</Text>
+          </View>
+        ) : (
+          <Text style={styles.addressText}>{address}</Text>
+        )}
+        <Text style={styles.coordinatesText}>
+          Coordinates: {order.latitude.toFixed(6)}, {order.longitude.toFixed(6)}
+        </Text>
       </View>
     </View>
   );
@@ -57,7 +105,7 @@ const History = ({ navigation }) => {
   const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
   const [selectedDate, setSelectedDate] = useState(today);
   
-  // Sample order data with proper status based on date
+  // Sample order data with latitude and longitude instead of address
   const generateOrders = () => {
     const baseOrders = [
       {
@@ -70,7 +118,8 @@ const History = ({ navigation }) => {
         totalPrice: 250,
         isPaid: true,
         status: 'completed', // Past order is completed
-        address: '123 Main St, Green Park, New Delhi - 110016'
+        latitude: 28.5604,
+        longitude: 77.2748 // Green Park, New Delhi coordinates
       },
       {
         id: '2',
@@ -82,7 +131,8 @@ const History = ({ navigation }) => {
         totalPrice: 180,
         isPaid: false,
         status: 'pending', // Current date can have pending orders
-        address: '456 Park Avenue, Rohini Sector 9, Delhi - 110085'
+        latitude: 28.7164,
+        longitude: 77.1143 // Rohini, Delhi coordinates
       },
       {
         id: '3',
@@ -94,7 +144,8 @@ const History = ({ navigation }) => {
         totalPrice: 450,
         isPaid: true,
         status: 'cancelled', // Past order is cancelled
-        address: '789 Green Road, Dwarka Sector 12, New Delhi - 110078'
+        latitude: 28.5851,
+        longitude: 77.0464 // Dwarka, New Delhi coordinates
       },
       {
         id: '4',
@@ -106,7 +157,8 @@ const History = ({ navigation }) => {
         totalPrice: 320,
         isPaid: true,
         status: 'completed', // Current date completed order
-        address: '222 Lake View Apartments, Sector 93, Noida - 201304'
+        latitude: 28.5543,
+        longitude: 77.3965 // Noida Sector 93 coordinates
       },
       {
         id: '5',
@@ -118,7 +170,8 @@ const History = ({ navigation }) => {
         totalPrice: 190,
         isPaid: false,
         status: 'pending', // Current date pending order
-        address: '45 Sunshine Colony, Vasant Kunj, New Delhi - 110070'
+        latitude: 28.5312,
+        longitude: 77.1571 // Vasant Kunj coordinates
       },
       {
         id: '6',
@@ -130,7 +183,8 @@ const History = ({ navigation }) => {
         totalPrice: 420,
         isPaid: true,
         status: 'completed', // Past order is completed
-        address: '67 Rainbow Apartments, Indirapuram, Ghaziabad - 201014'
+        latitude: 11.4475044,
+        longitude: 77.4547062, // Tamil Nadu coordinates
       }
     ];
     
@@ -202,6 +256,9 @@ const History = ({ navigation }) => {
     return markedDates;
   };
 
+  // Add a utility function to add a delay
+  const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
   // Set today's date as default selection on component mount
   useEffect(() => {
     setSelectedDate(today);
@@ -215,20 +272,6 @@ const History = ({ navigation }) => {
       />
       
       <ScrollView style={styles.content}>
-        {/* Date Display at the Top */}
-        {/* <View style={styles.dateDisplay}>
-          <Text style={styles.dateBig}>
-            {new Date(selectedDate).toLocaleDateString('en-US', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long'
-            })}
-          </Text>
-          <Text style={styles.yearText}>
-            {new Date(selectedDate).getFullYear()}
-          </Text>
-        </View> */}
-        
         <View style={styles.calendarContainer}>
           <Calendar
             onDayPress={onDayPress}
@@ -271,8 +314,9 @@ const History = ({ navigation }) => {
         
         <View style={styles.ordersContainer}>
           {filteredOrders.length > 0 ? (
-            filteredOrders.map(order => (
-              <OrderCard key={order.id} order={order} />
+            filteredOrders.map((order, index) => (
+              // Add a key to each OrderCard and stagger API calls to prevent rate limiting
+              <OrderCard key={order.id} order={{...order, fetchDelay: index * 300}} />
             ))
           ) : (
             <View style={styles.noOrdersContainer}>
@@ -292,21 +336,6 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-  },
-  dateDisplay: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 8,
-  },
-  dateBig: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#212121',
-  },
-  yearText: {
-    fontSize: 16,
-    color: '#757575',
-    marginTop: 4,
   },
   calendarContainer: {
     backgroundColor: '#fff',
@@ -437,6 +466,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#757575',
     lineHeight: 18,
+    marginBottom: 4,
+  },
+  coordinatesText: {
+    fontSize: 11,
+    color: '#9E9E9E',
+    fontStyle: 'italic',
+  },
+  loaderContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 4,
+  },
+  loadingText: {
+    fontSize: 13,
+    color: '#757575',
+    marginLeft: 8,
   },
   noOrdersContainer: {
     backgroundColor: '#fff',

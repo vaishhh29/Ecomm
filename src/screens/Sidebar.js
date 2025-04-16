@@ -64,7 +64,7 @@ const Sidebar = (props) => {
       <View style={styles.sidebar}>
         <View style={styles.profileContainer}>
           <Image
-            source={require('../assets/profile.png')}
+            source={require('../assets/profile2.png')}
             style={styles.profileImage}
           />
           <Text style={styles.profileName}>{user?.name || 'Admin'}</Text>

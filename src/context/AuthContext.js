@@ -20,8 +20,8 @@ export const AuthProvider = ({ children }) => {
       // Hardcoded demo credentials check
       if (email === 'viky@example.com' && password === 'password') {
         setUser({
-          id: '123',
-          name: 'viky',
+          id: '1',
+          name: 'Ecom360',
           mobile: '1234567890',
           email: email,
           addresses: []

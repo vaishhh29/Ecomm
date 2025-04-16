@@ -6,6 +6,7 @@ import { createDrawerNavigator } from '@react-navigation/drawer';
 // Import screens
 import Dashboard from '../screens/Dashboard';
 import AddCategory from '../screens/AddCategory';
+import ProductList from '../screens/ProductList'; // Added ProductList import
 import CategoryDetail from '../screens/CategoryDetail';
 import ProductDetail from '../screens/ProductDetail';
 import AddProduct from '../screens/AddProduct';
@@ -18,6 +19,7 @@ import SignupScreen from '../screens/SignupScreen';
 
 // Import Auth Provider
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import EditProduct from '../screens/EditProduct';
 
 const Stack = createStackNavigator();
 const Drawer = createDrawerNavigator();
@@ -31,6 +33,8 @@ const MainStack = () => {
     >
       <Stack.Screen name="Dashboard" component={Dashboard} />
       <Stack.Screen name="AddCategory" component={AddCategory} />
+      <Stack.Screen name="ProductList" component={ProductList} />
+      <Stack.Screen name="EditProduct" component={EditProduct} />
       <Stack.Screen name="CategoryDetail" component={CategoryDetail} />
       <Stack.Screen name="ProductDetail" component={ProductDetail} />
       <Stack.Screen name="AddProduct" component={AddProduct} />
@@ -80,7 +84,6 @@ const RootNavigator = () => {
         />
       ) : (
         <Stack.Screen name="Login" component={LoginScreen} />
-        
       )}
     </Stack.Navigator>
   );

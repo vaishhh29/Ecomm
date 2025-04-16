@@ -1,5 +1,5 @@
 // screens/Dashboard.js
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   View, 
   Text, 
@@ -7,14 +7,14 @@ import {
   ScrollView, 
   Switch, 
   TouchableOpacity, 
-  Animated,
-  TextInput,
-  Modal,
-  Platform,
-  Linking
+  Animated, 
+  Platform, 
+  Linking, 
+  ActivityIndicator,
+  Alert
 } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import Header from '../components/Header';
+import AddOrderForm from '../components/AddOrderForm';
 
 // Animated Button Component for blinking effect
 const AnimatedButton = ({ style, textStyle, onPress, children }) => {
@@ -47,28 +47,69 @@ const AnimatedButton = ({ style, textStyle, onPress, children }) => {
   );
 };
 
+// Function to reverse geocode coordinates to get address
+const fetchLocationFromCoords = async (latitude, longitude) => {
+  try {
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`
+    );
+    const data = await response.json();
+    return data.display_name || "Unknown location";
+  } catch (error) {
+    console.error("Error fetching location:", error);
+    return "Location unavailable";
+  }
+};
+
 // Order Card Component
-const OrderCard = ({ order, navigation }) => {
-  // Function to handle opening Google Maps
-  const openGoogleMaps = () => {
-    const address = encodeURIComponent(order.address);
+const OrderCard = ({ 
+  order, 
+  navigation, 
+  onTakeDelivery, 
+  onTakeOnStore, 
+  onCancelOrder 
+}) => {
+  const [locationName, setLocationName] = useState("Fetching location...");
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Fetch location name when component mounts
+  useEffect(() => {
+    const getLocationName = async () => {
+      if (order.latitude && order.longitude) {
+        setIsLoading(true);
+        const name = await fetchLocationFromCoords(order.latitude, order.longitude);
+        setLocationName(name);
+        setIsLoading(false);
+      }
+    };
+    
+    getLocationName();
+  }, [order.latitude, order.longitude]);
+
+  // Function to handle opening Maps app with coordinates
+  const openMapsWithCoords = () => {
+    const { latitude, longitude } = order;
+    const label = encodeURIComponent(locationName);
+    
     const url = Platform.select({
-      ios: `maps://app?q=${address}`,
-      android: `geo:0,0?q=${address}`
+      ios: `maps:0,0?q=${latitude},${longitude}(${label})`,
+      android: `geo:${latitude},${longitude}?q=${latitude},${longitude}(${label})`
     });
     
-    // Try to open native maps app first
     Linking.canOpenURL(url)
       .then(supported => {
         if (supported) {
           return Linking.openURL(url);
         } else {
           // Fallback to Google Maps web
-          return Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${address}`);
+          return Linking.openURL(`https://www.google.com/maps?q=${latitude},${longitude}`);
         }
       })
       .catch(err => console.error('An error occurred', err));
   };
+
+  // Determine if buttons should be disabled based on order status
+  const isActionDisabled = order.status !== 'pending';
 
   return (
     <View style={styles.orderCard}>
@@ -103,352 +144,102 @@ const OrderCard = ({ order, navigation }) => {
         </Text>
       </View>
 
-      {/* Address Section */}
+      {/* Status Badge */}
+      {order.status && (
+        <View style={[
+          styles.statusBadge,
+          order.status === 'delivery' ? styles.deliveryStatusBadge :
+          order.status === 'store' ? styles.storeStatusBadge :
+          order.status === 'cancelled' ? styles.cancelledStatusBadge :
+          order.status === 'completed' ? styles.completedStatusBadge :
+          styles.pendingStatusBadge
+        ]}>
+          <Text style={styles.statusText}>
+            {order.status === 'delivery' ? '🚚 Out for Delivery' :
+             order.status === 'store' ? '🏪 Ready for Pickup' :
+             order.status === 'cancelled' ? '❌ Cancelled' :
+             order.status === 'completed' ? '✅ Completed' :
+             '⏳ Pending'}
+          </Text>
+        </View>
+      )}
+
+      {/* Address Section with Coordinates */}
       <View style={styles.addressSection}>
-        <Text style={styles.addressLabel}>Delivery Address:</Text>
-        <Text style={styles.addressText}>{order.address}</Text>
+        <Text style={styles.addressLabel}>Delivery Location:</Text>
+        {isLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="small" color="#2e8b57" />
+            <Text style={styles.loadingText}>Fetching location...</Text>
+          </View>
+        ) : (
+          <Text style={styles.addressText}>{locationName}</Text>
+        )}
         <TouchableOpacity 
           style={styles.directionsButton}
-          onPress={openGoogleMaps}
+          onPress={openMapsWithCoords}
         >
           <Text style={styles.emojiIcon}>🗺️</Text>
-          <Text style={styles.directionsButtonText}>Open in Google Maps</Text>
+          <Text style={styles.directionsButtonText}>Open in Maps</Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.orderFooter}>
         <View style={styles.actionButtons}>
-          {/* Animated Take Delivery Button */}
-          <AnimatedButton 
-            style={[styles.actionButton, styles.deliveryButton]}
-            textStyle={styles.actionButtonText}
-            onPress={() => console.log('Take Delivery clicked for order:', order.id)}
-          >
-            Take Delivery
-          </AnimatedButton>
+          {/* Conditionally render action buttons based on order status */}
+          {order.status === 'pending' && (
+            <>
+              {/* Animated Take Delivery Button */}
+              <AnimatedButton 
+                style={[styles.actionButton, styles.deliveryButton]}
+                textStyle={styles.actionButtonText}
+                onPress={() => onTakeDelivery(order.id)}
+              >
+                Take Delivery
+              </AnimatedButton>
 
-          {/* Animated Take On Store Button */}
-          <AnimatedButton 
-            style={[styles.actionButton, styles.storeButton]}
-            textStyle={styles.actionButtonText}
-            onPress={() => console.log('Take On Store clicked for order:', order.id)}
-          >
-            Take On Store
-          </AnimatedButton>
+              {/* Animated Take On Store Button */}
+              <AnimatedButton 
+                style={[styles.actionButton, styles.storeButton]}
+                textStyle={styles.actionButtonText}
+                onPress={() => onTakeOnStore(order.id)}
+              >
+                Take On Store
+              </AnimatedButton>
 
-          <TouchableOpacity 
-            style={[styles.actionButton, styles.cancelButton]}
-            onPress={() => console.log('Cancel clicked for order:', order.id)}
-          >
-            <Text style={[styles.actionButtonText, styles.cancelButtonText]}>Cancel</Text>
-          </TouchableOpacity>
+              <TouchableOpacity 
+                style={[styles.actionButton, styles.cancelButton]}
+                onPress={() => onCancelOrder(order.id)}
+              >
+                <Text style={[styles.actionButtonText, styles.cancelButtonText]}>Cancel</Text>
+              </TouchableOpacity>
+            </>
+          )}
+          
+          {order.status === 'delivery' && (
+            <TouchableOpacity 
+              style={[styles.actionButton, styles.completeButton]}
+              onPress={() => onCancelOrder(order.id)}
+            >
+              <Text style={[styles.actionButtonText, { color: '#2e8b57' }]}>Mark Delivered</Text>
+            </TouchableOpacity>
+          )}
+          
+          {order.status === 'store' && (
+            <TouchableOpacity 
+              style={[styles.actionButton, styles.completeButton]}
+              onPress={() => onCancelOrder(order.id)}
+            >
+              <Text style={[styles.actionButtonText, { color: '#2e8b57' }]}>Mark Completed</Text>
+            </TouchableOpacity>
+          )}
+          
+          {order.status === 'cancelled' && (
+            <Text style={styles.cancelledText}>This order has been cancelled</Text>
+          )}
         </View>
       </View>
     </View>
-  );
-};
-
-// Add Order Form Component
-const AddOrderForm = ({ visible, onClose, onSave }) => {
-  // Form state
-  const [customerName, setCustomerName] = useState('');
-  const [address, setAddress] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [isPaid, setIsPaid] = useState(false);
-  const [total, setTotal] = useState('0.00');
-  const [date, setDate] = useState(new Date());
-  const [time, setTime] = useState(new Date());
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [showTimePicker, setShowTimePicker] = useState(false);
-  
-  // Items state
-  const [items, setItems] = useState([
-    { id: 1, name: '', quantity: '', price: '' }
-  ]);
-
-  // Reset form when modal opens
-  useEffect(() => {
-    if (visible) {
-      setCustomerName('');
-      setAddress('');
-      setPhoneNumber('');
-      setIsPaid(false);
-      setTotal('0.00');
-      setDate(new Date());
-      setTime(new Date());
-      setItems([{ id: 1, name: '', quantity: '', price: '' }]);
-    }
-  }, [visible]);
-
-  // Add new item row
-  const addItem = () => {
-    const newItem = {
-      id: items.length + 1,
-      name: '',
-      quantity: '',
-      price: ''
-    };
-    setItems([...items, newItem]);
-  };
-
-  // Remove item row
-  const removeItem = (id) => {
-    if (items.length > 1) {
-      setItems(items.filter(item => item.id !== id));
-      calculateTotal(items.filter(item => item.id !== id));
-    }
-  };
-
-  // Update item values
-  const updateItem = (id, field, value) => {
-    const updatedItems = items.map(item => {
-      if (item.id === id) {
-        return { ...item, [field]: value };
-      }
-      return item;
-    });
-    setItems(updatedItems);
-    
-    // Recalculate total when price or quantity changes
-    if (field === 'price' || field === 'quantity') {
-      calculateTotal(updatedItems);
-    }
-  };
-  
-  // Calculate order total
-  const calculateTotal = (currentItems) => {
-    const sum = currentItems.reduce((acc, item) => {
-      const itemTotal = parseFloat(item.price || 0) * parseFloat(item.quantity || 0);
-      return acc + itemTotal;
-    }, 0);
-    setTotal(sum.toFixed(2));
-  };
-
-  // Date and time picker handlers
-  const onDateChange = (event, selectedDate) => {
-    const currentDate = selectedDate || date;
-    setShowDatePicker(Platform.OS === 'ios');
-    setDate(currentDate);
-  };
-
-  const onTimeChange = (event, selectedTime) => {
-    const currentTime = selectedTime || time;
-    setShowTimePicker(Platform.OS === 'ios');
-    setTime(currentTime);
-  };
-
-  // Handle form submission
-  const saveOrder = () => {
-    // Format date and time
-    const formattedDate = date.toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
-    });
-    
-    const formattedTime = time.toLocaleTimeString('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true
-    });
-    
-    // Create order object
-    const newOrder = {
-      id: Date.now().toString(),
-      customerName,
-      phoneNumber,
-      address,
-      date: formattedDate,
-      time: formattedTime,
-      items: items.map(item => ({
-        name: item.name,
-        quantity: parseInt(item.quantity, 10),
-        price: parseFloat(item.price)
-      })),
-      total: parseFloat(total),
-      isPaid
-    };
-    
-    // Call the onSave function passed from parent
-    onSave(newOrder);
-    onClose();
-  };
-
-  return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent={false}
-      onRequestClose={onClose}
-    >
-      <View style={styles.modalContainer}>
-        <View style={styles.modalHeader}>
-          <Text style={styles.modalTitle}>Add New Order</Text>
-          <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-            <Text style={styles.closeButtonText}>✕</Text>
-          </TouchableOpacity>
-        </View>
-        
-        <ScrollView style={styles.modalContent}>
-          <View style={styles.formSection}>
-            <Text style={styles.sectionTitle}>Customer Information</Text>
-            
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Customer Name *</Text>
-              <TextInput 
-                style={styles.input}
-                value={customerName}
-                onChangeText={setCustomerName}
-                placeholder="Enter customer name"
-              />
-            </View>
-            
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Phone Number *</Text>
-              <TextInput 
-                style={styles.input}
-                value={phoneNumber}
-                onChangeText={setPhoneNumber}
-                placeholder="Enter phone number"
-                keyboardType="phone-pad"
-              />
-            </View>
-            
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Delivery Address *</Text>
-              <TextInput 
-                style={[styles.input, styles.textArea]}
-                value={address}
-                onChangeText={setAddress}
-                placeholder="Enter delivery address"
-                multiline={true}
-                numberOfLines={3}
-              />
-            </View>
-          </View>
-          
-          <View style={styles.formSection}>
-            <Text style={styles.sectionTitle}>Order Details</Text>
-            
-            <View style={styles.dateTimeContainer}>
-              <View style={styles.dateTimeGroup}>
-                <Text style={styles.label}>Date</Text>
-                <TouchableOpacity 
-                  style={styles.dateTimePicker}
-                  onPress={() => setShowDatePicker(true)}
-                >
-                  <Text>{date.toLocaleDateString()}</Text>
-                </TouchableOpacity>
-                {showDatePicker && (
-                  <DateTimePicker
-                    value={date}
-                    mode="date"
-                    display="default"
-                    onChange={onDateChange}
-                  />
-                )}
-              </View>
-              
-              <View style={styles.dateTimeGroup}>
-                <Text style={styles.label}>Time</Text>
-                <TouchableOpacity 
-                  style={styles.dateTimePicker}
-                  onPress={() => setShowTimePicker(true)}
-                >
-                  <Text>{time.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</Text>
-                </TouchableOpacity>
-                {showTimePicker && (
-                  <DateTimePicker
-                    value={time}
-                    mode="time"
-                    display="default"
-                    onChange={onTimeChange}
-                  />
-                )}
-              </View>
-            </View>
-            
-            <View style={styles.paymentSection}>
-              <Text style={styles.label}>Payment Status</Text>
-              <View style={styles.paymentToggle}>
-                <Text>Unpaid</Text>
-                <Switch
-                  value={isPaid}
-                  onValueChange={setIsPaid}
-                  trackColor={{ false: '#ccc', true: '#a3e4a3' }}
-                  thumbColor={isPaid ? '#2e8b57' : '#f4f3f4'}
-                  style={styles.switch}
-                />
-                <Text>Paid</Text>
-              </View>
-            </View>
-          </View>
-          
-          <View style={styles.formSection}>
-            <View style={styles.itemsHeader}>
-              <Text style={styles.sectionTitle}>Order Items</Text>
-              <TouchableOpacity style={styles.addItemButton} onPress={addItem}>
-                <Text style={styles.addItemButtonText}>+ Add Item</Text>
-              </TouchableOpacity>
-            </View>
-            
-            {items.map((item) => (
-              <View key={item.id} style={styles.itemRow}>
-                <View style={styles.itemInputGroup}>
-                  <Text style={styles.label}>Item Name</Text>
-                  <TextInput 
-                    style={styles.itemInput}
-                    value={item.name}
-                    onChangeText={(value) => updateItem(item.id, 'name', value)}
-                    placeholder="Item name"
-                  />
-                </View>
-                
-                <View style={styles.itemInputGroup}>
-                  <Text style={styles.label}>Qty</Text>
-                  <TextInput 
-                    style={[styles.itemInput, styles.smallInput]}
-                    value={item.quantity}
-                    onChangeText={(value) => updateItem(item.id, 'quantity', value)}
-                    placeholder="Qty"
-                    keyboardType="numeric"
-                  />
-                </View>
-                
-                <View style={styles.itemInputGroup}>
-                  <Text style={styles.label}>Price (₹)</Text>
-                  <TextInput 
-                    style={[styles.itemInput, styles.smallInput]}
-                    value={item.price}
-                    onChangeText={(value) => updateItem(item.id, 'price', value)}
-                    placeholder="Price"
-                    keyboardType="numeric"
-                  />
-                </View>
-                
-                {items.length > 1 && (
-                  <TouchableOpacity 
-                    style={styles.removeButton}
-                    onPress={() => removeItem(item.id)}
-                  >
-                    <Text style={styles.removeButtonText}>✕</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            ))}
-            
-            <View style={styles.totalContainer}>
-              <Text style={styles.totalLabel}>Total Amount:</Text>
-              <Text style={styles.totalValue}>₹{total}</Text>
-            </View>
-          </View>
-          
-          <TouchableOpacity style={styles.saveButton} onPress={saveOrder}>
-            <Text style={styles.saveButtonText}>Save Order</Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </View>
-    </Modal>
   );
 };
 
@@ -472,7 +263,9 @@ const Dashboard = ({ navigation }) => {
       ],
       total: 250,
       isPaid: true,
-      address: '123 Main St, Bangalore, Karnataka',
+      latitude: 11.4475044,
+      longitude: 77.4547062,
+      status: 'pending'
     },
     {
       id: '2',
@@ -486,7 +279,9 @@ const Dashboard = ({ navigation }) => {
       ],
       total: 550,
       isPaid: false,
-      address: '456 Second Ave, Mumbai, Maharashtra',
+      latitude: 11.4475044,
+      longitude: 77.4547062,
+      status: 'pending'
     },
     {
       id: '3',
@@ -501,14 +296,164 @@ const Dashboard = ({ navigation }) => {
       ],
       total: 320,
       isPaid: true,
-      address: '789 Park Road, New Delhi, Delhi',
+      latitude: 11.4475044,
+      longitude: 77.4547062,
+      status: 'pending'
     }
   ]);
 
   // Add new order handler
   const handleAddOrder = (newOrder) => {
-    setOrders([newOrder, ...orders]);
+    // Add status field to new order
+    const orderWithStatus = {
+      ...newOrder,
+      status: 'pending'
+    };
+    setOrders([orderWithStatus, ...orders]);
+    setShowAddOrderModal(false);
   };
+
+  // Take Delivery handler
+  const handleTakeDelivery = (orderId) => {
+    Alert.alert(
+      "Confirm Delivery",
+      "Are you sure you want to take this order for delivery?",
+      [
+        {
+          text: "Cancel",
+          style: "cancel"
+        },
+        {
+          text: "Yes, Take Delivery",
+          onPress: () => {
+            setOrders(orders.map(order => 
+              order.id === orderId 
+                ? { ...order, status: 'delivery' } 
+                : order
+            ));
+            // Here you could potentially send notification to customer
+            Alert.alert("Success", "Order has been assigned for delivery!");
+          }
+        }
+      ]
+    );
+  };
+
+  // Take On Store handler
+  const handleTakeOnStore = (orderId) => {
+    Alert.alert(
+      "Confirm Store Pickup",
+      "Are you sure you want to mark this order for in-store pickup?",
+      [
+        {
+          text: "Cancel",
+          style: "cancel"
+        },
+        {
+          text: "Yes, Prepare for Pickup",
+          onPress: () => {
+            setOrders(orders.map(order => 
+              order.id === orderId 
+                ? { ...order, status: 'store' } 
+                : order
+            ));
+            // Here you could potentially send notification to customer
+            Alert.alert("Success", "Order has been prepared for in-store pickup!");
+          }
+        }
+      ]
+    );
+  };
+
+  // Cancel Order handler
+  const handleCancelOrder = (orderId) => {
+    // First find the order to get its current status
+    const targetOrder = orders.find(order => order.id === orderId);
+    
+    if (!targetOrder) return;
+    
+    // Different behaviors based on current status
+    if (targetOrder.status === 'pending') {
+      Alert.alert(
+        "Cancel Order",
+        "Are you sure you want to cancel this order?",
+        [
+          {
+            text: "No",
+            style: "cancel"
+          },
+          {
+            text: "Yes, Cancel Order",
+            onPress: () => {
+              setOrders(orders.map(order => 
+                order.id === orderId 
+                  ? { ...order, status: 'cancelled' } 
+                  : order
+              ));
+              Alert.alert("Order Cancelled", "The order has been cancelled.");
+            }
+          }
+        ]
+      );
+    } else if (targetOrder.status === 'delivery') {
+      // Mark as delivered/completed
+      Alert.alert(
+        "Complete Delivery",
+        "Has this order been successfully delivered?",
+        [
+          {
+            text: "Not Yet",
+            style: "cancel"
+          },
+          {
+            text: "Yes, Mark as Delivered",
+            onPress: () => {
+              setOrders(orders.map(order => 
+                order.id === orderId 
+                  ? { ...order, status: 'completed' } 
+                  : order
+              ));
+              Alert.alert("Success", "Order has been marked as delivered!");
+            }
+          }
+        ]
+      );
+    } else if (targetOrder.status === 'store') {
+      // Mark as picked up/completed
+      Alert.alert(
+        "Complete Pickup",
+        "Has this order been picked up by the customer?",
+        [
+          {
+            text: "Not Yet",
+            style: "cancel"
+          },
+          {
+            text: "Yes, Mark as Completed",
+            onPress: () => {
+              setOrders(orders.map(order => 
+                order.id === orderId 
+                  ? { ...order, status: 'completed' } 
+                  : order
+              ));
+              Alert.alert("Success", "Order has been marked as completed!");
+            }
+          }
+        ]
+      );
+    }
+  };
+
+  // Filter orders to display based on status
+  const filteredOrders = orders.filter(order => {
+    if (!isShopOpen) return false; // Don't show any orders if shop is closed
+    
+    // Filter by delivery method settings
+    if (order.status === 'delivery' && !isDoorDelivery) return false;
+    if (order.status === 'store' && !isOnSiteDelivery) return false;
+    
+    return true;
+  });
 
   return (
     <View style={styles.container}>
@@ -561,9 +506,22 @@ const Dashboard = ({ navigation }) => {
           </TouchableOpacity>
         </View>
         
-        {orders.map(order => (
-          <OrderCard key={order.id} order={order} navigation={navigation} />
-        ))}
+        {filteredOrders.length > 0 ? (
+          filteredOrders.map(order => (
+            <OrderCard 
+              key={order.id} 
+              order={order} 
+              navigation={navigation}
+              onTakeDelivery={handleTakeDelivery}
+              onTakeOnStore={handleTakeOnStore}
+              onCancelOrder={handleCancelOrder}
+            />
+          ))
+        ) : (
+          <View style={styles.emptyOrdersContainer}>
+            <Text style={styles.emptyOrdersText}>No orders available</Text>
+          </View>
+        )}
       </ScrollView>
 
       {/* Add Order Modal Form */}
@@ -668,6 +626,32 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
   },
+  statusBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 15,
+    marginBottom: 10,
+  },
+  deliveryStatusBadge: {
+    backgroundColor: '#e3f2fd',
+  },
+  storeStatusBadge: {
+    backgroundColor: '#fff3cd',
+  },
+  cancelledStatusBadge: {
+    backgroundColor: '#ffe6e6',
+  },
+  pendingStatusBadge: {
+    backgroundColor: '#f2f2f2',
+  },
+  completedStatusBadge: {
+    backgroundColor: '#d4edda',
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
   orderDetails: {
     marginBottom: 15,
     paddingVertical: 10,
@@ -695,6 +679,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#333',
     marginBottom: 8,
+  },
+  loadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  loadingText: {
+    marginLeft: 8,
+    fontSize: 14,
+    color: '#666',
   },
   directionsButton: {
     flexDirection: 'row',
@@ -734,6 +728,10 @@ const styles = StyleSheet.create({
   cancelButton: {
     backgroundColor: '#ffe6e6',
   },
+  completeButton: {
+    backgroundColor: '#e3f2fd',
+    flex: 1,
+  },
   actionButtonText: {
     color: '#2e8b57',
     fontWeight: '500',
@@ -742,177 +740,23 @@ const styles = StyleSheet.create({
   cancelButtonText: {
     color: '#d9534f',
   },
-  
-  // Modal and form styles
-  modalContainer: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
+  cancelledText: {
+    textAlign: 'center',
+    color: '#777',
+    fontStyle: 'italic',
+    fontSize: 14,
+    padding: 10,
   },
-  modalHeader: {
-    backgroundColor: '#2e8b57',
-    paddingTop: 40,
-    paddingBottom: 15,
-    paddingHorizontal: 15,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  emptyOrdersContainer: {
+    padding: 20,
     alignItems: 'center',
-  },
-  modalTitle: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  closeButton: {
-    padding: 5,
-  },
-  closeButtonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  modalContent: {
-    flex: 1,
-    padding: 15,
-  },
-  formSection: {
+    justifyContent: 'center',
     backgroundColor: '#fff',
     borderRadius: 10,
-    padding: 15,
-    marginBottom: 15,
-    elevation: 2,
   },
-  inputGroup: {
-    marginBottom: 15,
-  },
-  label: {
-    fontSize: 14,
+  emptyOrdersText: {
+    fontSize: 16,
     color: '#666',
-    marginBottom: 5,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    fontSize: 14,
-  },
-  textArea: {
-    minHeight: 80,
-    textAlignVertical: 'top',
-  },
-  dateTimeContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  dateTimeGroup: {
-    flex: 1,
-    marginRight: 10,
-  },
-  dateTimePicker: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 12,
-    backgroundColor: '#f9f9f9',
-  },
-  paymentSection: {
-    marginTop: 15,
-  },
-  paymentToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 5,
-  },
-  switch: {
-    marginHorizontal: 10,
-  },
-  itemsHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 15,
-  },
-  addItemButton: {
-    backgroundColor: '#2e8b57',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 5,
-  },
-  addItemButtonText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  itemRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    marginBottom: 15,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  itemInputGroup: {
-    flex: 1,
-    marginRight: 5,
-  },
-  itemInput: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    fontSize: 14,
-  },
-  smallInput: {
-    maxWidth: 80,
-  },
-  removeButton: {
-    width: 24,
-    height: 24,
-    backgroundColor: '#f8d7da',
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 5,
-    marginBottom: 5,
-  },
-  removeButtonText: {
-    color: '#d9534f',
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
-  totalContainer: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#eee',
-  },
-  totalLabel: {
-    fontSize: 16,
-    fontWeight: '500',
-    marginRight: 10,
-  },
-  totalValue: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#2e8b57',
-  },
-  saveButton: {
-    backgroundColor: '#2e8b57',
-    paddingVertical: 12,
-    borderRadius: 5,
-    alignItems: 'center',
-    marginBottom: 30,
-  },
-  saveButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
   },
 });
 

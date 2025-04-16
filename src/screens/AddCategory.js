@@ -301,7 +301,7 @@ const AddCategory = ({ route }) => {
       id: '5',
       name: 'Packaged Foods',
       isActive: true,
-      image: 'https://images.unsplash.com/photo-1626897573530-335b992d1678?w=500&auto=format',
+      image: 'https://images.unsplash.com/photo-1566478989037-eec170784d0b?w=500&auto=format',
       products: [
         { id: '501', name: 'Rice 5kg', isActive: true, price: 250, discountPrice: 230, image: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=500&auto=format' },
         { id: '502', name: 'Pasta', isActive: true, price: 80, discountPrice: 70, image: 'https://images.unsplash.com/photo-1551462147-37885acc36f1?w=500&auto=format' }
