@@ -8,31 +8,42 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   
-  const login = async (email, password) => {
+  const login = async (mobileNumber, password) => {
     setIsLoading(true);
     try {
-      // In a real app, you would make an API call here
-      // For now, we'll just simulate a successful login with a mock user
+      // Make a real API call to the provided endpoint
+      const response = await fetch('https://api.capture360.ai/ecomapp/login/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          mobile_number: mobileNumber,
+          password: password
+        }),
+      });
       
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      const data = await response.json();
       
-      // Hardcoded demo credentials check
-      if (email === 'ecom@gmail.com' && password === '123456') {
+      if (response.ok) {
+        // Assuming the API returns user details on successful login
         setUser({
-          id: '1',
-          name: 'Ecom360',
-          mobile: '1234567890',
-          email: email,
-          addresses: []
+          id: data.user_id || '1',
+          name: data.name || 'User',
+          mobile: mobileNumber,
+          // Store token if the API returns one
+          token: data.token || null,
+          addresses: data.addresses || []
         });
         setIsLoading(false);
         return true;
       } else {
+        console.error('Login failed:', data.message || 'Unknown error');
         setIsLoading(false);
         return false;
       }
     } catch (error) {
+      console.error('Login error:', error);
       setIsLoading(false);
       return false;
     }

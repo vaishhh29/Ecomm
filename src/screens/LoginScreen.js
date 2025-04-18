@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 
 const LoginScreen = ({ navigation }) => {
-  const [email, setEmail] = useState('');
+  const [mobileNumber, setMobileNumber] = useState('');
   const [password, setPassword] = useState('');
-  const { login, isLoading } = useAuth();
+  const [isLoading, setIsLoading] = useState(false);
+  const { login } = useAuth();
   
   const handleLogin = async () => {
-    if (!email.trim()) {
-      Alert.alert('Invalid Email', 'Please enter your email');
+    if (!mobileNumber.trim()) {
+      Alert.alert('Invalid Input', 'Please enter your mobile number');
       return;
     }
     
@@ -18,12 +19,23 @@ const LoginScreen = ({ navigation }) => {
       return;
     }
     
-    const success = await login(email, password);
-    if (success) {
-      // Navigate to Main first, which contains the drawer navigator
-      navigation.replace('Dashboard');
-    } else {
-      Alert.alert('Login Failed', 'Invalid email or password. Please try again.');
+    setIsLoading(true);
+    
+    try {
+      // Use the login function from AuthContext
+      const success = await login(mobileNumber, password);
+      
+      if (success) {
+        // If login is successful, navigate to dashboard
+        navigation.replace('DashboardScreen');
+      } else {
+        Alert.alert('Login Failed', 'Invalid credentials. Please try again.');
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Network error. Please check your connection and try again.');
+      console.error('Login error:', error);
+    } finally {
+      setIsLoading(false);
     }
   };
   
@@ -38,14 +50,13 @@ const LoginScreen = ({ navigation }) => {
         <Text style={styles.subtitle}>Groceries at your doorstep in minutes</Text>
         
         <View style={styles.form}>
-          <Text style={styles.label}>Email</Text>
+          <Text style={styles.label}>Mobile Number</Text>
           <TextInput
             style={styles.input}
-            placeholder="Enter your email"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            value={email}
-            onChangeText={setEmail}
+            placeholder="Enter your mobile number"
+            keyboardType="phone-pad"
+            value={mobileNumber}
+            onChangeText={setMobileNumber}
           />
           
           <Text style={styles.label}>Password</Text>
@@ -58,18 +69,21 @@ const LoginScreen = ({ navigation }) => {
           />
           
           <TouchableOpacity
-            style={styles.button}
+            style={[styles.button, isLoading && styles.disabledButton]}
             onPress={handleLogin}
             disabled={isLoading}
           >
-            <Text style={styles.buttonText}>
-              {isLoading ? 'Please wait...' : 'Login'}
-            </Text>
+            {isLoading ? (
+              <ActivityIndicator color="#000" size="small" />
+            ) : (
+              <Text style={styles.buttonText}>Login</Text>
+            )}
           </TouchableOpacity>
           
           <TouchableOpacity
             style={styles.signupButton}
             onPress={navigateToSignup}
+            disabled={isLoading}
           >
             <Text style={styles.signupButtonText}>
               Don't have an account? Sign up
@@ -124,7 +138,12 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 15,
     alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 10,
+    height: 50,
+  },
+  disabledButton: {
+    opacity: 0.7,
   },
   buttonText: {
     color: '#000',

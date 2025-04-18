@@ -5,11 +5,6 @@ import { useAuth } from '../context/AuthContext';
 const SplashScreen = ({ navigation }) => {
   const { isAuthenticated } = useAuth();
   
-  useEffect(() => {
-    setTimeout(() => {
-      navigation.replace(isAuthenticated ? 'Main' : 'Login');
-    }, 2000);
-  }, [isAuthenticated, navigation]);
   
   return (
     <View style={styles.container}>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createDrawerNavigator } from '@react-navigation/drawer';
@@ -6,7 +6,7 @@ import { createDrawerNavigator } from '@react-navigation/drawer';
 // Import screens
 import Dashboard from '../screens/Dashboard';
 import AddCategory from '../screens/AddCategory';
-import ProductList from '../screens/ProductList'; // Added ProductList import
+import ProductList from '../screens/ProductList';
 import CategoryDetail from '../screens/CategoryDetail';
 import ProductDetail from '../screens/ProductDetail';
 import AddProduct from '../screens/AddProduct';
@@ -16,15 +16,15 @@ import Sidebar from '../screens/Sidebar';
 import LoginScreen from '../screens/LoginScreen';
 import SplashScreen from '../screens/SplashScreen';
 import SignupScreen from '../screens/SignupScreen';
-
+import EditProduct from '../screens/EditProduct';
 
 // Import Auth Provider
 import { AuthProvider, useAuth } from '../context/AuthContext';
-import EditProduct from '../screens/EditProduct';
 
 const Stack = createStackNavigator();
 const Drawer = createDrawerNavigator();
 
+// Main stack navigation within drawer
 const MainStack = () => {
   return (
     <Stack.Navigator
@@ -32,9 +32,8 @@ const MainStack = () => {
         headerShown: false,
       }}
     >
-      <Stack.Screen name="Dashboard" component={Dashboard} />
+      <Stack.Screen name="DashboardScreen" component={Dashboard} />
       <Stack.Screen name="AddCategory" component={AddCategory} />
-      {/* <Stack.Screen name="ProductList" component={ProductList} /> */}
       <Stack.Screen name="EditProduct" component={EditProduct} />
       <Stack.Screen name="CategoryDetail" component={CategoryDetail} />
       <Stack.Screen name="ProductDetail" component={ProductDetail} />
@@ -64,30 +63,35 @@ const MainDrawer = () => {
   );
 };
 
-// Root navigator with authentication flow
+// Auth stack for unauthenticated users
+const AuthStack = () => {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="Login" component={LoginScreen} />
+      <Stack.Screen name="Signup" component={SignupScreen} />
+    </Stack.Navigator>
+  );
+};
+
+// Root navigator that handles authentication flow
 const RootNavigator = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
+  
+  if (isLoading) {
+    return <SplashScreen />;
+  }
   
   return (
-    <Stack.Navigator
-      screenOptions={{
-        headerShown: false
-      }}
-    >
-      
-      <Stack.Screen name="Splash" component={SplashScreen} />
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
       {isAuthenticated ? (
         <Stack.Screen 
           name="Main" 
           component={MainDrawer}
-          options={{
-            gestureEnabled: false
-          }}
+          options={{ gestureEnabled: false }}
         />
       ) : (
-        <Stack.Screen name="Login" component={LoginScreen} />
+        <Stack.Screen name="Auth" component={AuthStack} />
       )}
-      <Stack.Screen name="Signup" component={SignupScreen} />
     </Stack.Navigator>
   );
 };

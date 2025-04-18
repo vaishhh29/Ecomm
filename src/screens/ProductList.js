@@ -7,679 +7,19 @@ import {
   TouchableOpacity, 
   ScrollView, 
   Image,
-  Modal,
-  TextInput,
   Alert
 } from 'react-native';
 import Header from '../components/Header';
 import { useNavigation } from '@react-navigation/native';
-
-// Product Card Component
-const ProductCard = ({ product, onPress, onToggleStatus }) => {
-  return (
-    <TouchableOpacity style={styles.productCard} onPress={() => onPress(product)}>
-      <View style={styles.productInfo}>
-        <Image 
-          source={{ uri: product.image || 'https://via.placeholder.com/50' }} 
-          style={styles.productImage} 
-        />
-        <View style={styles.productDetails}>
-          <Text style={styles.productName}>{product.name}</Text>
-          <View style={styles.priceContainer}>
-            <Text style={styles.discountPrice}>₹{product.discountPrice}</Text>
-            <Text style={styles.originalPrice}>₹{product.price}</Text>
-          </View>
-        </View>
-      </View>
-      <TouchableOpacity 
-        style={styles.productStatus}
-        onPress={(e) => {
-          e.stopPropagation(); // Prevent triggering the card's onPress
-          onToggleStatus(product.id);
-        }}
-      >
-        <View style={[
-          styles.statusIndicator, 
-          { backgroundColor: product.isActive ? '#2e8b57' : '#d9534f' }
-        ]} />
-        <Text style={styles.statusText}>
-          {product.isActive ? 'Active' : 'Inactive'}
-        </Text>
-      </TouchableOpacity>
-    </TouchableOpacity>
-  );
-};
-
-// Add Product Modal Component
-const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory }) => {
-  const [productName, setProductName] = useState('');
-  const [isActive, setIsActive] = useState(true);
-  const [image, setImage] = useState(null);
-  const [imageUrl, setImageUrl] = useState('');
-  const [imageModalVisible, setImageModalVisible] = useState(false);
-  const [categoryModalVisible, setCategoryModalVisible] = useState(false);
-  const [category, setCategory] = useState(defaultCategory?.id || '');
-  const [subcategory, setSubcategory] = useState('');
-  const [subcategoryModalVisible, setSubcategoryModalVisible] = useState(false);
-  const [originalPrice, setOriginalPrice] = useState('');
-  const [discountPrice, setDiscountPrice] = useState('');
-  const [description, setDescription] = useState('');
-
-  // Sample image options for quick selection
-  const imageOptions = [
-    { id: 1, url: 'https://images.unsplash.com/photo-1568702846914-96b305d2aaeb?w=500&auto=format', label: 'Apple' },
-    { id: 2, url: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=500&auto=format', label: 'Banana' },
-    { id: 3, url: 'https://images.unsplash.com/photo-1592924357229-a41f1e32e3db?w=500&auto=format', label: 'Tomato' },
-    { id: 4, url: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=500&auto=format', label: 'Potato' },
-    { id: 5, url: 'https://images.unsplash.com/photo-1550258987-190a2d41a8ba?w=500&auto=format', label: 'Pineapple' },
-    { id: 6, url: 'https://images.unsplash.com/photo-1601876819102-99560f772713?w=500&auto=format', label: 'Carrot' },
-    { id: 7, url: 'https://images.unsplash.com/photo-1553279768-865429fa0078?w=500&auto=format', label: 'Broccoli' },
-    { id: 8, url: 'https://images.unsplash.com/photo-1528825871115-3581a5387919?w=500&auto=format', label: 'Lettuce' }
-  ];
-
-  // Get subcategories for the selected category
-  const getSubcategories = () => {
-    const selectedCategory = categories.find(cat => cat.id === category);
-    return selectedCategory?.subcategories || [];
-  };
-
-  const resetForm = () => {
-    setProductName('');
-    setIsActive(true);
-    setImage(null);
-    setImageUrl('');
-    setCategory(defaultCategory?.id || '');
-    setSubcategory('');
-    setOriginalPrice('');
-    setDiscountPrice('');
-    setDescription('');
-  };
-
-  const handleSave = () => {
-    if (!productName.trim()) {
-      Alert.alert("Error", "Please enter a product name");
-      return;
-    }
-
-    if (!image && !imageUrl) {
-      Alert.alert("Error", "Please select or enter an image URL");
-      return;
-    }
-
-    if (!category) {
-      Alert.alert("Error", "Please select a category");
-      return;
-    }
-
-    if (!originalPrice) {
-      Alert.alert("Error", "Please enter the original price");
-      return;
-    }
-
-    onSave({
-      id: Date.now().toString(),
-      name: productName,
-      isActive,
-      image: image || imageUrl,
-      category,
-      subcategory,
-      price: parseFloat(originalPrice),
-      discountPrice: discountPrice ? parseFloat(discountPrice) : parseFloat(originalPrice),
-      description
-    });
-    
-    resetForm();
-    onClose();
-  };
-
-  const handleCancel = () => {
-    resetForm();
-    onClose();
-  };
-
-  const handleSelectImage = (selectedImage) => {
-    setImage(selectedImage.url);
-    setImageModalVisible(false);
-  };
-
-  const handleCategorySelect = (selectedCategory) => {
-    setCategory(selectedCategory.id);
-    setCategoryModalVisible(false);
-    // Clear subcategory when category changes
-    setSubcategory('');
-  };
-
-  const handleSubcategorySelect = (selectedSubcategory) => {
-    setSubcategory(selectedSubcategory.id);
-    setSubcategoryModalVisible(false);
-  };
-
-  return (
-    <Modal
-      visible={visible}
-      transparent={true}
-      animationType="slide"
-      onRequestClose={handleCancel}
-    >
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-          <ScrollView>
-            <Text style={styles.modalTitle}>Add New Product</Text>
-            
-            {/* Image Preview */}
-            <View style={styles.imagePreviewContainer}>
-              {(image || imageUrl) ? (
-                <Image 
-                  source={{ uri: image || imageUrl }} 
-                  style={styles.imagePreview}
-                  onError={() => {
-                    Alert.alert("Error", "Failed to load image from URL. Please try another URL.");
-                    setImage(null);
-                    setImageUrl('');
-                  }}
-                />
-              ) : (
-                <View style={styles.imagePlaceholder}>
-                  <Text style={styles.placeholderText}>📷</Text>
-                </View>
-              )}
-            </View>
-            
-            {/* Image Selection Buttons */}
-            <View style={styles.imageButtons}>
-              <TouchableOpacity 
-                style={styles.imageButton}
-                onPress={() => setImageModalVisible(true)}
-              >
-                <Text style={styles.imageButtonText}>Choose Image</Text>
-              </TouchableOpacity>
-              
-              <Text style={styles.orText}>OR</Text>
-              
-              <View style={styles.urlContainer}>
-                <TextInput
-                  style={styles.urlInput}
-                  placeholder="Paste image URL"
-                  value={imageUrl}
-                  onChangeText={(text) => {
-                    setImageUrl(text);
-                    if (text) setImage(null);
-                  }}
-                />
-              </View>
-            </View>
-            
-            <TextInput
-              style={styles.input}
-              placeholder="Product Name"
-              value={productName}
-              onChangeText={setProductName}
-            />
-            
-            {/* Category Selection */}
-            <TouchableOpacity 
-              style={styles.categorySelector}
-              onPress={() => setCategoryModalVisible(true)}
-            >
-              <Text style={styles.selectorLabel}>
-                {category 
-                  ? categories.find(c => c.id === category)?.name
-                  : "Select Category"
-                }
-              </Text>
-              <Text style={styles.dropdownEmoji}>🔽</Text>
-            </TouchableOpacity>
-            
-            {/* Subcategory Selection (if available) */}
-            {getSubcategories().length > 0 && (
-              <TouchableOpacity 
-                style={styles.categorySelector}
-                onPress={() => setSubcategoryModalVisible(true)}
-              >
-                <Text style={styles.selectorLabel}>
-                  {subcategory 
-                    ? getSubcategories().find(s => s.id === subcategory)?.name
-                    : "Select Subcategory"
-                  }
-                </Text>
-                <Text style={styles.dropdownEmoji}>🔽</Text>
-              </TouchableOpacity>
-            )}
-            
-            {/* Price Fields */}
-            <View style={styles.priceFields}>
-              <View style={styles.priceField}>
-                <Text style={styles.fieldLabel}>Original Price</Text>
-                <TextInput
-                  style={styles.input}
-                  value={originalPrice}
-                  onChangeText={setOriginalPrice}
-                  placeholder="₹"
-                  keyboardType="numeric"
-                />
-              </View>
-              
-              <View style={styles.priceField}>
-                <Text style={styles.fieldLabel}>Discount Price</Text>
-                <TextInput
-                  style={styles.input}
-                  value={discountPrice}
-                  onChangeText={setDiscountPrice}
-                  placeholder="₹"
-                  keyboardType="numeric"
-                />
-              </View>
-            </View>
-            
-            <Text style={styles.fieldLabel}>Description (Optional)</Text>
-            <TextInput
-              style={[styles.input, styles.textArea]}
-              value={description}
-              onChangeText={setDescription}
-              placeholder="Enter product description"
-              multiline
-              numberOfLines={4}
-            />
-            
-            <View style={styles.switchContainer}>
-              <Text style={styles.fieldLabel}>Status</Text>
-              <View style={styles.statusOptions}>
-                <TouchableOpacity 
-                  style={[
-                    styles.statusOption, 
-                    isActive && styles.selectedStatus
-                  ]}
-                  onPress={() => setIsActive(true)}
-                >
-                  <Text style={isActive ? styles.selectedStatusText : styles.statusOptionText}>
-                    Active
-                  </Text>
-                </TouchableOpacity>
-                
-                <TouchableOpacity 
-                  style={[
-                    styles.statusOption,
-                    !isActive && styles.selectedStatus
-                  ]}
-                  onPress={() => setIsActive(false)}
-                >
-                  <Text style={!isActive ? styles.selectedStatusText : styles.statusOptionText}>
-                    Inactive
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </ScrollView>
-          
-          <View style={styles.modalButtons}>
-            <TouchableOpacity style={styles.modalButton} onPress={handleCancel}>
-              <Text style={styles.buttonText}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              style={[styles.modalButton, styles.saveButton]} 
-              onPress={handleSave}
-            >
-              <Text style={[styles.buttonText, styles.saveButtonText]}>Save</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-      
-      {/* Image Selection Modal */}
-      <Modal
-        visible={imageModalVisible}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setImageModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, styles.imageModalContent]}>
-            <Text style={styles.modalTitle}>Select Image</Text>
-            
-            <ScrollView style={styles.imageGrid}>
-              <View style={styles.imagesRow}>
-                {imageOptions.map((img) => (
-                  <TouchableOpacity 
-                    key={img.id}
-                    style={styles.imageOption}
-                    onPress={() => handleSelectImage(img)}
-                  >
-                    <Image 
-                      source={{ uri: img.url }} 
-                      style={styles.optionImage}
-                    />
-                    <Text style={styles.imageLabel} numberOfLines={1}>
-                      {img.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </ScrollView>
-            
-            <TouchableOpacity 
-              style={styles.closeButton}
-              onPress={() => setImageModalVisible(false)}
-            >
-              <Text style={styles.closeButtonText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-      
-      {/* Category Selection Modal */}
-      <Modal
-        visible={categoryModalVisible}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setCategoryModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, styles.categoryModalContent]}>
-            <Text style={styles.modalTitle}>Select Category</Text>
-            
-            <ScrollView style={styles.categoryList}>
-              {categories.map(cat => (
-                <TouchableOpacity
-                  key={cat.id}
-                  style={[
-                    styles.categoryItem,
-                    category === cat.id && styles.selectedCategory
-                  ]}
-                  onPress={() => handleCategorySelect(cat)}
-                >
-                  <View style={styles.categoryItemContent}>
-                    <Image 
-                      source={{ uri: cat.image || 'https://via.placeholder.com/40' }} 
-                      style={styles.categoryItemImage} 
-                    />
-                    <Text 
-                      style={[
-                        styles.categoryText,
-                        category === cat.id && styles.selectedCategoryText
-                      ]}
-                    >
-                      {cat.name}
-                    </Text>
-                  </View>
-                  {category === cat.id && (
-                    <Text style={styles.checkmark}>✓</Text>
-                  )}
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-            
-            <TouchableOpacity 
-              style={styles.closeButton}
-              onPress={() => setCategoryModalVisible(false)}
-            >
-              <Text style={styles.closeButtonText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-      
-      {/* Subcategory Selection Modal */}
-      <Modal
-        visible={subcategoryModalVisible}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setSubcategoryModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, styles.categoryModalContent]}>
-            <Text style={styles.modalTitle}>Select Subcategory</Text>
-            
-            <ScrollView style={styles.categoryList}>
-              {getSubcategories().map(sub => (
-                <TouchableOpacity
-                  key={sub.id}
-                  style={[
-                    styles.categoryItem,
-                    subcategory === sub.id && styles.selectedCategory
-                  ]}
-                  onPress={() => handleSubcategorySelect(sub)}
-                >
-                  <View style={styles.categoryItemContent}>
-                    <Image 
-                      source={{ uri: sub.image || 'https://via.placeholder.com/40' }} 
-                      style={styles.categoryItemImage} 
-                    />
-                    <Text 
-                      style={[
-                        styles.categoryText,
-                        subcategory === sub.id && styles.selectedCategoryText
-                      ]}
-                    >
-                      {sub.name}
-                    </Text>
-                  </View>
-                  {subcategory === sub.id && (
-                    <Text style={styles.checkmark}>✓</Text>
-                  )}
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-            
-            <TouchableOpacity 
-              style={styles.closeButton}
-              onPress={() => setSubcategoryModalVisible(false)}
-            >
-              <Text style={styles.closeButtonText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-    </Modal>
-  );
-};
-
-// Add Subcategory Modal Component
-const AddSubcategoryModal = ({ visible, onClose, onSave, category }) => {
-  const [subcategoryName, setSubcategoryName] = useState('');
-  const [isActive, setIsActive] = useState(true);
-  const [image, setImage] = useState(null);
-  const [imageUrl, setImageUrl] = useState('');
-  const [imageModalVisible, setImageModalVisible] = useState(false);
-
-  // Sample image options for quick selection
-  const imageOptions = [
-    { id: 1, url: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=500&auto=format', label: 'Fruits' },
-    { id: 2, url: 'https://images.unsplash.com/photo-1566385101042-1a0aa0c1268c?w=500&auto=format', label: 'Vegetables' },
-    { id: 3, url: 'https://images.unsplash.com/photo-1596289934128-4b4848fed681?w=500&auto=format', label: 'Leafy Greens' },
-    { id: 4, url: 'https://images.unsplash.com/photo-1601045569976-ec31a398f3d8?w=500&auto=format', label: 'Berries' },
-  ];
-
-  const resetForm = () => {
-    setSubcategoryName('');
-    setIsActive(true);
-    setImage(null);
-    setImageUrl('');
-  };
-
-  const handleSave = () => {
-    if (!subcategoryName.trim()) {
-      Alert.alert("Error", "Please enter a subcategory name");
-      return;
-    }
-
-    if (!image && !imageUrl) {
-      Alert.alert("Error", "Please select or enter an image URL");
-      return;
-    }
-
-    onSave({
-      id: Date.now().toString(),
-      name: subcategoryName,
-      isActive,
-      image: image || imageUrl,
-      products: []
-    });
-    
-    resetForm();
-    onClose();
-  };
-
-  const handleCancel = () => {
-    resetForm();
-    onClose();
-  };
-
-  const handleSelectImage = (selectedImage) => {
-    setImage(selectedImage.url);
-    setImageModalVisible(false);
-  };
-
-  return (
-    <Modal
-      visible={visible}
-      transparent={true}
-      animationType="slide"
-      onRequestClose={handleCancel}
-    >
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-          <Text style={styles.modalTitle}>Add New Subcategory</Text>
-          
-          {/* Image Preview */}
-          <View style={styles.imagePreviewContainer}>
-            {(image || imageUrl) ? (
-              <Image 
-                source={{ uri: image || imageUrl }} 
-                style={styles.imagePreview}
-                onError={() => {
-                  Alert.alert("Error", "Failed to load image from URL. Please try another URL.");
-                  setImage(null);
-                  setImageUrl('');
-                }}
-              />
-            ) : (
-              <View style={styles.imagePlaceholder}>
-                <Text style={styles.placeholderText}>📷</Text>
-              </View>
-            )}
-          </View>
-          
-          {/* Image Selection Buttons */}
-          <View style={styles.imageButtons}>
-            <TouchableOpacity 
-              style={styles.imageButton}
-              onPress={() => setImageModalVisible(true)}
-            >
-              <Text style={styles.imageButtonText}>Choose Image</Text>
-            </TouchableOpacity>
-            
-            <Text style={styles.orText}>OR</Text>
-            
-            <View style={styles.urlContainer}>
-              <TextInput
-                style={styles.urlInput}
-                placeholder="Paste image URL"
-                value={imageUrl}
-                onChangeText={(text) => {
-                  setImageUrl(text);
-                  if (text) setImage(null);
-                }}
-              />
-            </View>
-          </View>
-          
-          <TextInput
-            style={styles.input}
-            placeholder="Subcategory Name"
-            value={subcategoryName}
-            onChangeText={setSubcategoryName}
-          />
-          
-          <View style={styles.switchContainer}>
-            <Text style={styles.switchLabel}>Status</Text>
-            <View style={styles.statusOptions}>
-              <TouchableOpacity 
-                style={[
-                  styles.statusOption, 
-                  isActive && styles.selectedStatus
-                ]}
-                onPress={() => setIsActive(true)}
-              >
-                <Text style={isActive ? styles.selectedStatusText : styles.statusOptionText}>
-                  Active
-                </Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity 
-                style={[
-                  styles.statusOption,
-                  !isActive && styles.selectedStatus
-                ]}
-                onPress={() => setIsActive(false)}
-              >
-                <Text style={!isActive ? styles.selectedStatusText : styles.statusOptionText}>
-                  Inactive
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-          
-          <View style={styles.modalButtons}>
-            <TouchableOpacity style={styles.modalButton} onPress={handleCancel}>
-              <Text style={styles.buttonText}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              style={[styles.modalButton, styles.saveButton]} 
-              onPress={handleSave}
-            >
-              <Text style={[styles.buttonText, styles.saveButtonText]}>Save</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-      
-      {/* Image Selection Modal */}
-      <Modal
-        visible={imageModalVisible}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setImageModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, styles.imageModalContent]}>
-            <Text style={styles.modalTitle}>Select Image</Text>
-            
-            <ScrollView style={styles.imageGrid}>
-              <View style={styles.imagesRow}>
-                {imageOptions.map((img) => (
-                  <TouchableOpacity 
-                    key={img.id}
-                    style={styles.imageOption}
-                    onPress={() => handleSelectImage(img)}
-                  >
-                    <Image 
-                      source={{ uri: img.url }} 
-                      style={styles.optionImage}
-                    />
-                    <Text style={styles.imageLabel} numberOfLines={1}>
-                      {img.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </ScrollView>
-            
-            <TouchableOpacity 
-              style={styles.closeButton}
-              onPress={() => setImageModalVisible(false)}
-            >
-              <Text style={styles.closeButtonText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-    </Modal>
-  );
-};
+import ProductCard from '../components/ProductCard';
+import AddProductModal from '../components/AddProductModal';
+import AddSubcategoryModal from '../components/AddSubcategoryModal';
 
 const ProductList = ({ route }) => {
   const navigation = useNavigation();
-  const { category } = route.params;
+  // Add safety checks for route params
+  const { category } = route.params || {};
+  
   const [addProductModalVisible, setAddProductModalVisible] = useState(false);
   const [addSubcategoryModalVisible, setAddSubcategoryModalVisible] = useState(false);
   const [selectedSubcategory, setSelectedSubcategory] = useState(null);
@@ -728,8 +68,34 @@ const ProductList = ({ route }) => {
     }
   ]);
   
-  // Find the current category from the categories array
+  // Check if there's a valid category from route params
+  if (!category || !category.id) {
+    return (
+      <View style={styles.container}>
+        <Header 
+          title="Error"
+          onMenuPress={() => navigation.openDrawer()}
+          onBackPress={() => navigation.goBack()} 
+        />
+        <View style={styles.emptyStateContainer}>
+          <Text style={styles.errorText}>No category selected</Text>
+          <TouchableOpacity 
+            style={styles.backButton} 
+            onPress={() => navigation.goBack()}
+          >
+            <Text style={styles.backButtonText}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+  
+  // Find the current category from the categories array with safety check
   const currentCategory = categories.find(cat => cat.id === category.id) || category;
+  
+  // Make sure subcategories is always an array
+  const subcategories = currentCategory.subcategories || [];
+  const hasSubcategories = subcategories.length > 0;
   
   // Function to handle subcategory selection
   const handleSubcategorySelect = (subcategory) => {
@@ -747,11 +113,28 @@ const ProductList = ({ route }) => {
     const updatedCategories = [...categories];
     const categoryIndex = updatedCategories.findIndex(cat => cat.id === currentCategory.id);
     
+    // Safety check
+    if (categoryIndex === -1) {
+      console.error("Category not found");
+      return;
+    }
+    
     if (selectedSubcategory) {
       // Toggle product in subcategory
-      const subcategoryIndex = updatedCategories[categoryIndex].subcategories.findIndex(
+      const subcategoryIndex = updatedCategories[categoryIndex].subcategories?.findIndex(
         sub => sub.id === selectedSubcategory.id
       );
+      
+      // Safety check
+      if (subcategoryIndex === -1 || subcategoryIndex === undefined) {
+        console.error("Subcategory not found");
+        return;
+      }
+      
+      // Ensure products array exists
+      if (!updatedCategories[categoryIndex].subcategories[subcategoryIndex].products) {
+        updatedCategories[categoryIndex].subcategories[subcategoryIndex].products = [];
+      }
       
       updatedCategories[categoryIndex].subcategories[subcategoryIndex].products = 
         updatedCategories[categoryIndex].subcategories[subcategoryIndex].products.map(product => 
@@ -761,6 +144,11 @@ const ProductList = ({ route }) => {
         );
     } else {
       // Toggle product in category
+      // Ensure products array exists
+      if (!updatedCategories[categoryIndex].products) {
+        updatedCategories[categoryIndex].products = [];
+      }
+      
       updatedCategories[categoryIndex].products = 
         updatedCategories[categoryIndex].products.map(product => 
           product.id === productId 
@@ -777,24 +165,58 @@ const ProductList = ({ route }) => {
     const updatedCategories = [...categories];
     const categoryIndex = updatedCategories.findIndex(cat => cat.id === currentCategory.id);
     
+    // Check if category exists
+    if (categoryIndex === -1) {
+      console.error("Category not found");
+      Alert.alert("Error", "Category not found");
+      return;
+    }
+    
     if (selectedSubcategory && newProduct.subcategory === selectedSubcategory.id) {
       // Add product to selected subcategory
-      const subcategoryIndex = updatedCategories[categoryIndex].subcategories.findIndex(
+      const subcategoryIndex = updatedCategories[categoryIndex].subcategories?.findIndex(
         sub => sub.id === selectedSubcategory.id
       );
       
-      updatedCategories[categoryIndex].subcategories[subcategoryIndex].products.push(newProduct);
+      if (subcategoryIndex !== -1 && subcategoryIndex !== undefined) {
+        // Ensure subcategory has products array
+        if (!updatedCategories[categoryIndex].subcategories[subcategoryIndex].products) {
+          updatedCategories[categoryIndex].subcategories[subcategoryIndex].products = [];
+        }
+        updatedCategories[categoryIndex].subcategories[subcategoryIndex].products.push(newProduct);
+      } else {
+        console.error("Subcategory not found");
+        Alert.alert("Error", "Subcategory not found");
+        return;
+      }
     } else if (newProduct.subcategory) {
       // Add product to specified subcategory
+      // Ensure subcategories array exists
+      if (!updatedCategories[categoryIndex].subcategories) {
+        updatedCategories[categoryIndex].subcategories = [];
+      }
+      
       const subcategoryIndex = updatedCategories[categoryIndex].subcategories.findIndex(
         sub => sub.id === newProduct.subcategory
       );
       
       if (subcategoryIndex !== -1) {
+        // Ensure products array exists
+        if (!updatedCategories[categoryIndex].subcategories[subcategoryIndex].products) {
+          updatedCategories[categoryIndex].subcategories[subcategoryIndex].products = [];
+        }
         updatedCategories[categoryIndex].subcategories[subcategoryIndex].products.push(newProduct);
+      } else {
+        console.error("Subcategory not found");
+        Alert.alert("Error", "Subcategory not found");
+        return;
       }
     } else {
       // Add product directly to category
+      // Initialize products array if it doesn't exist
+      if (!updatedCategories[categoryIndex].products) {
+        updatedCategories[categoryIndex].products = [];
+      }
       updatedCategories[categoryIndex].products.push(newProduct);
     }
     
@@ -806,6 +228,13 @@ const ProductList = ({ route }) => {
     const updatedCategories = [...categories];
     const categoryIndex = updatedCategories.findIndex(cat => cat.id === currentCategory.id);
     
+    if (categoryIndex === -1) {
+      console.error("Category not found");
+      Alert.alert("Error", "Category not found");
+      return;
+    }
+    
+    // Initialize subcategories array if it doesn't exist
     if (!updatedCategories[categoryIndex].subcategories) {
       updatedCategories[categoryIndex].subcategories = [];
     }
@@ -814,15 +243,14 @@ const ProductList = ({ route }) => {
     setCategories(updatedCategories);
   };
 
-  // Get products to display based on selection
-  // ProductList.js (continued)
-
-  // Get products to display based on selection
+  // Get products to display based on selection with safety checks
   const getProductsToDisplay = () => {
     if (selectedSubcategory) {
       return selectedSubcategory.products || [];
-    } else {
+    } else if (currentCategory) {
       return currentCategory.products || [];
+    } else {
+      return [];
     }
   };
 
@@ -839,8 +267,8 @@ const ProductList = ({ route }) => {
         onBackPress={() => navigation.goBack()} 
       />
       
-      {/* Subcategories Section */}
-      {currentCategory.subcategories && currentCategory.subcategories.length > 0 && (
+      {/* Subcategories Section - Only render if has subcategories */}
+      {hasSubcategories && (
         <View style={styles.subcategoriesContainer}>
           <Text style={styles.sectionTitle}>Subcategories</Text>
           
@@ -869,7 +297,7 @@ const ProductList = ({ route }) => {
               ]}>All</Text>
             </TouchableOpacity>
             
-            {currentCategory.subcategories.map(subcategory => (
+            {subcategories.map(subcategory => (
               <TouchableOpacity 
                 key={subcategory.id}
                 style={[
@@ -1020,67 +448,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     paddingTop: 15,
   },
-  productCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    borderRadius: 10,
-    padding: 15,
-    marginBottom: 15,
-    elevation: 2,
-  },
-  productInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  productImage: {
-    width: 60,
-    height: 60,
-    borderRadius: 10,
-    marginRight: 15,
-  },
-  productDetails: {
-    flex: 1,
-  },
-  productName: {
-    fontSize: 16,
-    fontWeight: '500',
-    marginBottom: 5,
-  },
-  priceContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  discountPrice: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#2e8b57',
-    marginRight: 8,
-  },
-  originalPrice: {
-    fontSize: 12,
-    color: '#999',
-    textDecorationLine: 'line-through',
-  },
-  productStatus: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 8,
-    borderRadius: 15,
-    backgroundColor: '#f5f5f5',
-  },
-  statusIndicator: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginRight: 8,
-  },
-  statusText: {
-    fontSize: 14,
-    color: '#666',
-  },
   emptyStateContainer: {
     padding: 20,
     alignItems: 'center',
@@ -1089,6 +456,11 @@ const styles = StyleSheet.create({
   emptyStateText: {
     fontSize: 16,
     color: '#999',
+  },
+  errorText: {
+    fontSize: 16,
+    color: '#d9534f',
+    marginBottom: 20,
   },
   addButton: {
     position: 'absolute',
@@ -1106,6 +478,16 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: '600',
     marginLeft: 8,
+  },
+  backButton: {
+    backgroundColor: '#3498db',
+    borderRadius: 5,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+  },
+  backButtonText: {
+    color: '#fff',
+    fontWeight: '600',
   },
   emojiIcon: {
     fontSize: 18,
@@ -1126,247 +508,7 @@ const styles = StyleSheet.create({
     color: '#555',
     fontSize: 14,
     fontWeight: '500',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalContent: {
-    width: '90%',
-    backgroundColor: '#fff',
-    borderRadius: 10,
-    padding: 20,
-    elevation: 5,
-    maxHeight: '80%',
-  },
-  imageModalContent: {
-    maxHeight: '70%',
-  },
-  categoryModalContent: {
-    maxHeight: '70%',
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 15,
-    textAlign: 'center',
-  },
-  imagePreviewContainer: {
-    alignItems: 'center',
-    marginBottom: 15,
-  },
-  imagePreview: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-  },
-  imagePlaceholder: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: '#f0f0f0',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  placeholderText: {
-    fontSize: 36,
-    color: '#aaa',
-  },
-  imageButtons: {
-    marginBottom: 15,
-    alignItems: 'center',
-  },
-  imageButton: {
-    backgroundColor: '#3498db',
-    paddingVertical: 8,
-    paddingHorizontal: 15,
-    borderRadius: 5,
-    marginBottom: 10,
-  },
-  imageButtonText: {
-    color: '#fff',
-    fontWeight: '500',
-  },
-  orText: {
-    marginVertical: 5,
-    color: '#666',
-  },
-  urlContainer: {
-    width: '100%',
-  },
-  urlInput: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 5,
-    padding: 10,
-    width: '100%',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 5,
-    padding: 10,
-    marginBottom: 15,
-  },
-  textArea: {
-    height: 100,
-    textAlignVertical: 'top',
-  },
-  switchContainer: {
-    marginBottom: 20,
-  },
-  switchLabel: {
-    fontSize: 16,
-    marginBottom: 8,
-    color: '#333',
-  },
-  fieldLabel: {
-    fontSize: 14,
-    marginBottom: 5,
-    color: '#555',
-  },
-  priceFields: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 15,
-  },
-  priceField: {
-    width: '48%',
-  },
-  statusOptions: {
-    flexDirection: 'row',
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 5,
-    overflow: 'hidden',
-  },
-  statusOption: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  selectedStatus: {
-    backgroundColor: '#2e8b57',
-  },
-  statusOptionText: {
-    color: '#666',
-  },
-  selectedStatusText: {
-    color: '#fff',
-    fontWeight: '500',
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 10,
-  },
-  modalButton: {
-    flex: 1,
-    paddingVertical: 12,
-    alignItems: 'center',
-    borderRadius: 5,
-    marginHorizontal: 5,
-    backgroundColor: '#f0f0f0',
-  },
-  saveButton: {
-    backgroundColor: '#2e8b57',
-  },
-  buttonText: {
-    fontWeight: '600',
-    color: '#333',
-  },
-  saveButtonText: {
-    color: '#fff',
-  },
-  imageGrid: {
-    maxHeight: 300,
-  },
-  imagesRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-  imageOption: {
-    width: '48%',
-    marginBottom: 15,
-    alignItems: 'center',
-  },
-  optionImage: {
-    width: 100,
-    height: 100,
-    borderRadius: 10,
-    marginBottom: 5,
-  },
-  imageLabel: {
-    fontSize: 12,
-    textAlign: 'center',
-  },
-  closeButton: {
-    backgroundColor: '#f0f0f0',
-    paddingVertical: 12,
-    alignItems: 'center',
-    borderRadius: 5,
-    marginTop: 10,
-  },
-  closeButtonText: {
-    fontWeight: '600',
-    color: '#333',
-  },
-  categorySelector: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 5,
-    padding: 12,
-    marginBottom: 15,
-  },
-  selectorLabel: {
-    color: '#333',
-  },
-  dropdownEmoji: {
-    fontSize: 16,
-    color: '#777',
-  },
-  categoryList: {
-    maxHeight: 300,
-  },
-  categoryItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  categoryItemContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  categoryItemImage: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    marginRight: 10,
-  },
-  categoryText: {
-    fontSize: 16,
-    color: '#333',
-  },
-  selectedCategory: {
-    backgroundColor: '#f0f8ff',
-  },
-  selectedCategoryText: {
-    color: '#2e8b57',
-    fontWeight: 'bold',
-  },
-  checkmark: {
-    fontSize: 18,
-    color: '#2e8b57',
-  },
+  }
 });
 
 export default ProductList;

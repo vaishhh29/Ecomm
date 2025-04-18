@@ -33,6 +33,9 @@ const ProductCard = ({ product, onPress, onToggleStatus }) => {
               <Text style={styles.originalPrice}>₹{product.price}</Text>
             )}
           </View>
+          <Text style={styles.categoryInfo}>
+            {product.categoryName} {product.subcategoryName ? `› ${product.subcategoryName}` : ''}
+          </Text>
         </View>
       </View>
       <TouchableOpacity 
@@ -60,12 +63,19 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
   const [originalPrice, setOriginalPrice] = useState('');
   const [discountPrice, setDiscountPrice] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [subcategoryId, setSubcategoryId] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [image, setImage] = useState(null);
   const [imageUrl, setImageUrl] = useState('');
   const [imageModalVisible, setImageModalVisible] = useState(false);
-  const [categoryModalVisible, setCategoryModalVisible] = useState(false);
+  const [categorySelectModalVisible, setCategorySelectModalVisible] = useState(false);
+  const [subcategorySelectModalVisible, setSubcategorySelectModalVisible] = useState(false);
+
+  // Get selected category object
+  const selectedCategory = categories.find(c => c.id === categoryId);
+  // Get available subcategories for selected category
+  const availableSubcategories = selectedCategory?.subcategories || [];
 
   // Sample image options for quick selection
   const imageOptions = [
@@ -84,7 +94,8 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
     setOriginalPrice('');
     setDiscountPrice('');
     setDescription('');
-    setCategory('');
+    setCategoryId('');
+    setSubcategoryId('');
     setIsActive(true);
     setImage(null);
     setImageUrl('');
@@ -102,7 +113,7 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
       return;
     }
 
-    if (!category) {
+    if (!categoryId) {
       Alert.alert("Error", "Please select a category");
       return;
     }
@@ -112,13 +123,20 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
       return;
     }
 
+    // Find category and subcategory names for display purposes
+    const category = categories.find(c => c.id === categoryId);
+    const subcategory = category?.subcategories?.find(s => s.id === subcategoryId);
+
     onSave({
       id: Date.now().toString(),
       name: productName,
       price: parseFloat(originalPrice),
       discountPrice: discountPrice ? parseFloat(discountPrice) : parseFloat(originalPrice),
       description,
-      categoryId: category,
+      categoryId,
+      subcategoryId: subcategoryId || null,
+      categoryName: category?.name || '',
+      subcategoryName: subcategory?.name || '',
       isActive,
       image: image || imageUrl
     });
@@ -138,8 +156,14 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
   };
 
   const handleCategorySelect = (selectedCategory) => {
-    setCategory(selectedCategory.id);
-    setCategoryModalVisible(false);
+    setCategoryId(selectedCategory.id);
+    setSubcategoryId(''); // Reset subcategory when category changes
+    setCategorySelectModalVisible(false);
+  };
+
+  const handleSubcategorySelect = (selectedSubcategory) => {
+    setSubcategoryId(selectedSubcategory.id);
+    setSubcategorySelectModalVisible(false);
   };
 
   return (
@@ -207,16 +231,32 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
             {/* Category Selection */}
             <TouchableOpacity 
               style={styles.categorySelector}
-              onPress={() => setCategoryModalVisible(true)}
+              onPress={() => setCategorySelectModalVisible(true)}
             >
               <Text style={styles.selectorLabel}>
-                {category 
-                  ? categories.find(c => c.id === category)?.name
+                {categoryId 
+                  ? categories.find(c => c.id === categoryId)?.name
                   : "Select Category"
                 }
               </Text>
               <Text style={styles.dropdownEmoji}>🔽</Text>
             </TouchableOpacity>
+            
+            {/* Subcategory Selection - Show only if category is selected */}
+            {categoryId && availableSubcategories.length > 0 && (
+              <TouchableOpacity 
+                style={[styles.categorySelector, { marginTop: 10 }]}
+                onPress={() => setSubcategorySelectModalVisible(true)}
+              >
+                <Text style={styles.selectorLabel}>
+                  {subcategoryId 
+                    ? availableSubcategories.find(s => s.id === subcategoryId)?.name
+                    : "Select Subcategory (Optional)"
+                  }
+                </Text>
+                <Text style={styles.dropdownEmoji}>🔽</Text>
+              </TouchableOpacity>
+            )}
             
             {/* Price Fields */}
             <View style={styles.priceFields}>
@@ -340,10 +380,10 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
       
       {/* Category Selection Modal */}
       <Modal
-        visible={categoryModalVisible}
+        visible={categorySelectModalVisible}
         transparent={true}
         animationType="slide"
-        onRequestClose={() => setCategoryModalVisible(false)}
+        onRequestClose={() => setCategorySelectModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, styles.categoryModalContent]}>
@@ -355,7 +395,7 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
                   key={cat.id}
                   style={[
                     styles.categoryItem,
-                    category === cat.id && styles.selectedCategory
+                    categoryId === cat.id && styles.selectedCategory
                   ]}
                   onPress={() => handleCategorySelect(cat)}
                 >
@@ -364,16 +404,23 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
                       source={{ uri: cat.image || 'https://via.placeholder.com/40' }} 
                       style={styles.categoryItemImage} 
                     />
-                    <Text 
-                      style={[
-                        styles.categoryText,
-                        category === cat.id && styles.selectedCategoryText
-                      ]}
-                    >
-                      {cat.name}
-                    </Text>
+                    <View style={styles.categoryTextContainer}>
+                      <Text 
+                        style={[
+                          styles.categoryText,
+                          categoryId === cat.id && styles.selectedCategoryText
+                        ]}
+                      >
+                        {cat.name}
+                      </Text>
+                      {cat.subcategories && cat.subcategories.length > 0 && (
+                        <Text style={styles.subcategoriesCount}>
+                          {cat.subcategories.length} subcategories
+                        </Text>
+                      )}
+                    </View>
                   </View>
-                  {category === cat.id && (
+                  {categoryId === cat.id && (
                     <Text style={styles.checkmark}>✓</Text>
                   )}
                 </TouchableOpacity>
@@ -382,10 +429,75 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
             
             <TouchableOpacity 
               style={styles.closeButton}
-              onPress={() => setCategoryModalVisible(false)}
+              onPress={() => setCategorySelectModalVisible(false)}
             >
               <Text style={styles.closeButtonText}>Cancel</Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+      
+      {/* Subcategory Selection Modal */}
+      <Modal
+        visible={subcategorySelectModalVisible}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setSubcategorySelectModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, styles.categoryModalContent]}>
+            <Text style={styles.modalTitle}>Select Subcategory</Text>
+            
+            <ScrollView style={styles.categoryList}>
+              {availableSubcategories.map(subcat => (
+                <TouchableOpacity
+                  key={subcat.id}
+                  style={[
+                    styles.categoryItem,
+                    subcategoryId === subcat.id && styles.selectedCategory
+                  ]}
+                  onPress={() => handleSubcategorySelect(subcat)}
+                >
+                  <View style={styles.categoryItemContent}>
+                    <Image 
+                      source={{ uri: subcat.image || 'https://via.placeholder.com/40' }} 
+                      style={styles.categoryItemImage} 
+                    />
+                    <Text 
+                      style={[
+                        styles.categoryText,
+                        subcategoryId === subcat.id && styles.selectedCategoryText
+                      ]}
+                    >
+                      {subcat.name}
+                    </Text>
+                  </View>
+                  {subcategoryId === subcat.id && (
+                    <Text style={styles.checkmark}>✓</Text>
+                  )}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            
+            <View style={styles.modalButtons}>
+              <TouchableOpacity 
+                style={styles.closeButton}
+                onPress={() => setSubcategorySelectModalVisible(false)}
+              >
+                <Text style={styles.closeButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              {subcategoryId && (
+                <TouchableOpacity 
+                  style={[styles.closeButton, { backgroundColor: '#f5f5f5', marginLeft: 10 }]}
+                  onPress={() => {
+                    setSubcategoryId('');
+                    setSubcategorySelectModalVisible(false);
+                  }}
+                >
+                  <Text style={styles.closeButtonText}>Clear Selection</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         </View>
       </Modal>
@@ -396,6 +508,117 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
 const AddProduct = () => {
   const navigation = useNavigation();
   const [modalVisible, setModalVisible] = useState(false);
+  
+  // Categories data with subcategories
+  const categories = [
+    {
+      id: '1',
+      name: 'Fruits & Vegetables',
+      isActive: true,
+      image: 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=500&auto=format',
+      subcategories: [
+        {
+          id: '1-1',
+          name: 'Fresh Fruits',
+          isActive: true,
+          image: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=500&auto=format'
+        },
+        {
+          id: '1-2',
+          name: 'Fresh Vegetables',
+          isActive: true,
+          image: 'https://images.unsplash.com/photo-1566385101042-1a0aa0c1268c?w=500&auto=format'
+        },
+        {
+          id: '1-3',
+          name: 'Organic Produce',
+          isActive: true,
+          image: 'https://images.unsplash.com/photo-1627631457335-d1041fd0cb8c?w=500&auto=format'
+        }
+      ]
+    },
+    {
+      id: '2',
+      name: 'Dairy & Breakfast',
+      isActive: true,
+      image: 'https://images.unsplash.com/photo-1495147466023-ac5c588e2e94?w=500&auto=format',
+      subcategories: [
+        {
+          id: '2-1',
+          name: 'Milk & Yogurt',
+          isActive: true,
+          image: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?w=500&auto=format'
+        },
+        {
+          id: '2-2',
+          name: 'Butter & Cheese',
+          isActive: true,
+          image: 'https://images.unsplash.com/photo-1486297678162-eb2a19b0a32d?w=500&auto=format'
+        },
+        {
+          id: '2-3',
+          name: 'Breakfast Cereals',
+          isActive: true,
+          image: 'https://images.unsplash.com/photo-1517747614396-d21a78b850e8?w=500&auto=format'
+        }
+      ]
+    },
+    {
+      id: '3',
+      name: 'Snacks & Beverages',
+      isActive: false,
+      image: 'https://images.unsplash.com/photo-1621939514649-280e2ee25f60?w=500&auto=format',
+      subcategories: [
+        {
+          id: '3-1',
+          name: 'Chips & Crisps',
+          isActive: true,
+          image: 'https://images.unsplash.com/photo-1613919113683-8a397179b495?w=500&auto=format'
+        },
+        {
+          id: '3-2',
+          name: 'Soft Drinks',
+          isActive: true,
+          image: 'https://images.unsplash.com/photo-1527960471264-932f39eb5846?w=500&auto=format'
+        },
+        {
+          id: '3-3',
+          name: 'Juices',
+          isActive: true,
+          image: 'https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=500&auto=format'
+        }
+      ]
+    },
+    {
+      id: '4',
+      name: 'Bakery & Desserts',
+      isActive: true,
+      image: 'https://images.unsplash.com/photo-1483695028939-5bb13f8648b0?w=500&auto=format',
+      subcategories: [
+        {
+          id: '4-1',
+          name: 'Bread & Buns',
+          isActive: true,
+          image: 'https://images.unsplash.com/photo-1549931319-a545dcf3bc73?w=500&auto=format'
+        },
+        {
+          id: '4-2',
+          name: 'Cakes & Pastries',
+          isActive: true,
+          image: 'https://images.unsplash.com/photo-1517427677506-ade074eb1432?w=500&auto=format'
+        }
+      ]
+    },
+    {
+      id: '5',
+      name: 'Packaged Foods',
+      isActive: true,
+      image: 'https://images.unsplash.com/photo-1626897573530-335b992d1678?w=500&auto=format',
+      subcategories: []
+    }
+  ];
+
+  // Updated products with category and subcategory info
   const [products, setProducts] = useState([
     { 
       id: '101', 
@@ -405,6 +628,9 @@ const AddProduct = () => {
       discountPrice: 99, 
       image: 'https://images.unsplash.com/photo-1568702846914-96b305d2aaeb?w=500&auto=format',
       categoryId: '1',
+      subcategoryId: '1-1',
+      categoryName: 'Fruits & Vegetables',
+      subcategoryName: 'Fresh Fruits',
       description: 'Fresh red apples from Himachal Pradesh'
     },
     { 
@@ -415,6 +641,9 @@ const AddProduct = () => {
       discountPrice: 55, 
       image: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=500&auto=format',
       categoryId: '1',
+      subcategoryId: '1-1',
+      categoryName: 'Fruits & Vegetables',
+      subcategoryName: 'Fresh Fruits',
       description: 'Organic bananas'
     },
     { 
@@ -425,6 +654,9 @@ const AddProduct = () => {
       discountPrice: 35, 
       image: 'https://images.unsplash.com/photo-1592924357229-a41f1e32e3db?w=500&auto=format',
       categoryId: '1',
+      subcategoryId: '1-2',
+      categoryName: 'Fruits & Vegetables',
+      subcategoryName: 'Fresh Vegetables',
       description: 'Farm fresh tomatoes'
     },
     { 
@@ -435,6 +667,9 @@ const AddProduct = () => {
       discountPrice: 55, 
       image: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?w=500&auto=format',
       categoryId: '2',
+      subcategoryId: '2-1',
+      categoryName: 'Dairy & Breakfast',
+      subcategoryName: 'Milk & Yogurt',
       description: 'Full cream milk (1 liter)'
     },
     { 
@@ -445,43 +680,12 @@ const AddProduct = () => {
       discountPrice: 35, 
       image: 'https://images.unsplash.com/photo-1549931319-a545dcf3bc73?w=500&auto=format',
       categoryId: '4',
+      subcategoryId: '4-1',
+      categoryName: 'Bakery & Desserts',
+      subcategoryName: 'Bread & Buns',
       description: 'Whole wheat bread'
     }
   ]);
-
-  // Categories data
-  const categories = [
-    {
-      id: '1',
-      name: 'Fruits & Vegetables',
-      isActive: true,
-      image: 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=500&auto=format'
-    },
-    {
-      id: '2',
-      name: 'Dairy & Breakfast',
-      isActive: true,
-      image: 'https://images.unsplash.com/photo-1495147466023-ac5c588e2e94?w=500&auto=format'
-    },
-    {
-      id: '3',
-      name: 'Snacks & Beverages',
-      isActive: false,
-      image: 'https://images.unsplash.com/photo-1621939514649-280e2ee25f60?w=500&auto=format'
-    },
-    {
-      id: '4',
-      name: 'Bakery & Desserts',
-      isActive: true,
-      image: 'https://images.unsplash.com/photo-1483695028939-5bb13f8648b0?w=500&auto=format'
-    },
-    {
-      id: '5',
-      name: 'Packaged Foods',
-      isActive: true,
-      image: 'https://images.unsplash.com/photo-1626897573530-335b992d1678?w=500&auto=format'
-    }
-  ];
 
   const handleAddProduct = (newProduct) => {
     setProducts([...products, newProduct]);
@@ -490,7 +694,8 @@ const AddProduct = () => {
   const handleProductSelect = (product) => {
     navigation.navigate('EditProduct', {
       product: product,
-      categoryId: product.categoryId
+      categoryId: product.categoryId,
+      subcategoryId: product.subcategoryId
     });
   };
 
@@ -577,6 +782,7 @@ const styles = StyleSheet.create({
   priceContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginBottom: 3,
   },
   discountPrice: {
     fontSize: 14,
@@ -588,6 +794,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#888',
     textDecorationLine: 'line-through',
+  },
+  categoryInfo: {
+    fontSize: 12,
+    color: '#666',
   },
   productStatus: {
     flexDirection: 'row',
@@ -837,12 +1047,16 @@ const styles = StyleSheet.create({
   categoryItemContent: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
   },
   categoryItemImage: {
     width: 40,
     height: 40,
     borderRadius: 20,
     marginRight: 12,
+  },
+  categoryTextContainer: {
+    flex: 1,
   },
   selectedCategory: {
     backgroundColor: '#e6f7ff',
@@ -855,6 +1069,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#3498db',
   },
+  subcategoriesCount: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 2,
+  },
   checkmark: {
     fontSize: 18,
     color: '#3498db',
@@ -865,6 +1084,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: 5,
     marginTop: 10,
+    flex: 1,
   },
   closeButtonText: {
     fontWeight: '600',

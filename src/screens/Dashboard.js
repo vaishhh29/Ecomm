@@ -61,13 +61,48 @@ const fetchLocationFromCoords = async (latitude, longitude) => {
   }
 };
 
+// Countdown Timer Component
+const CountdownTimer = ({ seconds, onComplete }) => {
+  const [timeLeft, setTimeLeft] = useState(seconds);
+  
+  useEffect(() => {
+    if (timeLeft <= 0) {
+      onComplete();
+      return;
+    }
+    
+    const timer = setTimeout(() => {
+      setTimeLeft(timeLeft - 1);
+    }, 1000);
+    
+    return () => clearTimeout(timer);
+  }, [timeLeft, onComplete]);
+  
+  // Format seconds to MM:SS
+  const formatTime = (seconds) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+  };
+  
+  return (
+    <View style={styles.countdownContainer}>
+      <Text style={styles.countdownText}>
+        Expires in: {formatTime(timeLeft)}
+      </Text>
+    </View>
+  );
+};
+
 // Order Card Component
 const OrderCard = ({ 
   order, 
   navigation, 
   onTakeDelivery, 
   onTakeOnStore, 
-  onCancelOrder 
+  onCancelOrder,
+  onAcceptOrder,
+  onExpire
 }) => {
   const [locationName, setLocationName] = useState("Fetching location...");
   const [isLoading, setIsLoading] = useState(true);
@@ -109,7 +144,7 @@ const OrderCard = ({
   };
 
   // Determine if buttons should be disabled based on order status
-  const isActionDisabled = order.status !== 'pending';
+  const isActionDisabled = order.status !== 'pending' || order.status === 'expired';
 
   return (
     <View style={styles.orderCard}>
@@ -136,6 +171,14 @@ const OrderCard = ({
         </View>
       </View>
 
+      {/* Countdown Timer for New Orders */}
+      {order.status === 'new' && (
+        <CountdownTimer 
+          seconds={60} 
+          onComplete={() => onExpire(order.id)}
+        />
+      )}
+
       <View style={styles.orderDetails}>
         <Text style={styles.orderItems}>
           {order.items.map((item, index) => (
@@ -152,6 +195,7 @@ const OrderCard = ({
           order.status === 'store' ? styles.storeStatusBadge :
           order.status === 'cancelled' ? styles.cancelledStatusBadge :
           order.status === 'completed' ? styles.completedStatusBadge :
+          order.status === 'new' ? styles.newStatusBadge :
           styles.pendingStatusBadge
         ]}>
           <Text style={styles.statusText}>
@@ -159,6 +203,7 @@ const OrderCard = ({
              order.status === 'store' ? '🏪 Ready for Pickup' :
              order.status === 'cancelled' ? '❌ Cancelled' :
              order.status === 'completed' ? '✅ Completed' :
+             order.status === 'new' ? '🔔 New Order' :
              '⏳ Pending'}
           </Text>
         </View>
@@ -186,7 +231,18 @@ const OrderCard = ({
 
       <View style={styles.orderFooter}>
         <View style={styles.actionButtons}>
-          {/* Conditionally render action buttons based on order status */}
+          {/* Accept Button for New Orders */}
+          {order.status === 'new' && (
+            <AnimatedButton 
+              style={[styles.actionButton, styles.acceptButton]}
+              textStyle={styles.acceptButtonText}
+              onPress={() => onAcceptOrder(order.id)}
+            >
+              Accept Order
+            </AnimatedButton>
+          )}
+          
+          {/* Action buttons for pending orders */}
           {order.status === 'pending' && (
             <>
               {/* Animated Take Delivery Button */}
@@ -265,7 +321,7 @@ const Dashboard = ({ navigation }) => {
       isPaid: true,
       latitude: 11.4475044,
       longitude: 77.4547062,
-      status: 'pending'
+      status: 'new' // Changed to 'new' for demonstration
     },
     {
       id: '2',
@@ -281,7 +337,7 @@ const Dashboard = ({ navigation }) => {
       isPaid: false,
       latitude: 11.4475044,
       longitude: 77.4547062,
-      status: 'pending'
+      status: 'new' // Changed to 'new' for demonstration
     },
     {
       id: '3',
@@ -298,7 +354,7 @@ const Dashboard = ({ navigation }) => {
       isPaid: true,
       latitude: 11.4475044,
       longitude: 77.4547062,
-      status: 'pending'
+      status: 'new' // Changed to 'new' for demonstration
     }
   ]);
 
@@ -307,10 +363,46 @@ const Dashboard = ({ navigation }) => {
     // Add status field to new order
     const orderWithStatus = {
       ...newOrder,
-      status: 'pending'
+      status: 'new' // Set status to 'new' initially
     };
     setOrders([orderWithStatus, ...orders]);
     setShowAddOrderModal(false);
+  };
+
+  // Accept Order handler
+  const handleAcceptOrder = (orderId) => {
+    Alert.alert(
+      "Accept Order",
+      "Are you sure you want to accept this order?",
+      [
+        {
+          text: "Cancel",
+          style: "cancel"
+        },
+        {
+          text: "Yes, Accept",
+          onPress: () => {
+            setOrders(orders.map(order => 
+              order.id === orderId 
+                ? { ...order, status: 'pending' } 
+                : order
+            ));
+            Alert.alert("Success", "Order has been accepted!");
+          }
+        }
+      ]
+    );
+  };
+
+  // Order expiration handler (after countdown)
+  const handleOrderExpire = (orderId) => {
+    setOrders(orders.filter(order => order.id !== orderId));
+    // Optional: You could also change the status to 'expired' instead of removing it
+    // setOrders(orders.map(order => 
+    //   order.id === orderId 
+    //     ? { ...order, status: 'expired' } 
+    //     : order
+    // ));
   };
 
   // Take Delivery handler
@@ -507,16 +599,51 @@ const Dashboard = ({ navigation }) => {
         </View>
         
         {filteredOrders.length > 0 ? (
-          filteredOrders.map(order => (
-            <OrderCard 
-              key={order.id} 
-              order={order} 
-              navigation={navigation}
-              onTakeDelivery={handleTakeDelivery}
-              onTakeOnStore={handleTakeOnStore}
-              onCancelOrder={handleCancelOrder}
-            />
-          ))
+          <>
+            {/* New Orders Section */}
+            {filteredOrders.filter(order => order.status === 'new').length > 0 && (
+              <View style={styles.orderSection}>
+                <Text style={styles.orderSectionTitle}>New Orders</Text>
+                {filteredOrders
+                  .filter(order => order.status === 'new')
+                  .map(order => (
+                    <OrderCard 
+                      key={order.id} 
+                      order={order} 
+                      navigation={navigation}
+                      onTakeDelivery={handleTakeDelivery}
+                      onTakeOnStore={handleTakeOnStore}
+                      onCancelOrder={handleCancelOrder}
+                      onAcceptOrder={handleAcceptOrder}
+                      onExpire={handleOrderExpire}
+                    />
+                  ))
+                }
+              </View>
+            )}
+            
+            {/* Accepted/Pending Orders Section */}
+            {filteredOrders.filter(order => order.status !== 'new').length > 0 && (
+              <View style={styles.orderSection}>
+                <Text style={styles.orderSectionTitle}>Processing Orders</Text>
+                {filteredOrders
+                  .filter(order => order.status !== 'new')
+                  .map(order => (
+                    <OrderCard 
+                      key={order.id} 
+                      order={order} 
+                      navigation={navigation}
+                      onTakeDelivery={handleTakeDelivery}
+                      onTakeOnStore={handleTakeOnStore}
+                      onCancelOrder={handleCancelOrder}
+                      onAcceptOrder={handleAcceptOrder}
+                      onExpire={handleOrderExpire}
+                    />
+                  ))
+                }
+              </View>
+            )}
+          </>
         ) : (
           <View style={styles.emptyOrdersContainer}>
             <Text style={styles.emptyOrdersText}>No orders available</Text>
@@ -587,6 +714,15 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: '500',
   },
+  orderSection: {
+    marginBottom: 20,
+  },
+  orderSectionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 10,
+    color: '#444',
+  },
   orderCard: {
     backgroundColor: '#fff',
     borderRadius: 10,
@@ -626,6 +762,19 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
   },
+  countdownContainer: {
+    marginBottom: 10,
+    padding: 8,
+    backgroundColor: '#fff3cd',
+    borderRadius: 5,
+    borderLeftWidth: 3,
+    borderLeftColor: '#ffc107',
+  },
+  countdownText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#856404',
+  },
   statusBadge: {
     alignSelf: 'flex-start',
     paddingHorizontal: 10,
@@ -647,6 +796,9 @@ const styles = StyleSheet.create({
   },
   completedStatusBadge: {
     backgroundColor: '#d4edda',
+  },
+  newStatusBadge: {
+    backgroundColor: '#e8f0fe',
   },
   statusText: {
     fontSize: 12,
@@ -719,6 +871,15 @@ const styles = StyleSheet.create({
     marginHorizontal: 5,
     alignItems: 'center',
   },
+  acceptButton: {
+    backgroundColor: '#4287f5',
+    flex: 1,
+  },
+  acceptButtonText: {
+    color: '#ffffff',
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
   deliveryButton: {
     backgroundColor: '#e6f7ed',
   },
@@ -733,12 +894,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   actionButtonText: {
-    color: '#2e8b57',
+    color: 'white',
     fontWeight: '500',
     fontSize: 12,
   },
   cancelButtonText: {
-    color: '#d9534f',
+    color: 'white',
   },
   cancelledText: {
     textAlign: 'center',
@@ -757,6 +918,45 @@ const styles = StyleSheet.create({
   emptyOrdersText: {
     fontSize: 16,
     color: '#666',
+  },
+  actionButtonsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingVertical: 10,
+    marginTop: 5,
+  },
+  circleButton: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    
+  },
+  deliveryButton: {
+    backgroundColor: '#2e8b57', // Stronger green color for visibility
+  },
+  storeButton: {
+    backgroundColor: '#4285f4', // Blue color for store pickup
+  },
+  cancelButton: {
+    backgroundColor: '#f44336', // Red color for cancel
+  },
+  buttonIcon: {
+    fontSize: 24,
+    color: '#fff',
+    marginBottom: 5,
+  },
+  buttonText: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 12,
+    textAlign: 'center',
   },
 });
 

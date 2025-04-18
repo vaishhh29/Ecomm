@@ -75,7 +75,7 @@ const Sidebar = (props) => {
           {/* Dashboard */}
           <TouchableOpacity
             style={styles.menuItem}
-            onPress={() => navigateToScreen('Dashboard')}
+            onPress={() => navigateToScreen('DashboardScreen')}
           >
             <Text style={styles.menuEmoji}>📊</Text>
             <Text style={styles.menuText}>Dashboard</Text>
