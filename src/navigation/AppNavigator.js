@@ -17,6 +17,7 @@ import LoginScreen from '../screens/LoginScreen';
 import SplashScreen from '../screens/SplashScreen';
 import SignupScreen from '../screens/SignupScreen';
 
+
 // Import Auth Provider
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import EditProduct from '../screens/EditProduct';
@@ -33,14 +34,14 @@ const MainStack = () => {
     >
       <Stack.Screen name="Dashboard" component={Dashboard} />
       <Stack.Screen name="AddCategory" component={AddCategory} />
-      <Stack.Screen name="ProductList" component={ProductList} />
+      {/* <Stack.Screen name="ProductList" component={ProductList} /> */}
       <Stack.Screen name="EditProduct" component={EditProduct} />
       <Stack.Screen name="CategoryDetail" component={CategoryDetail} />
       <Stack.Screen name="ProductDetail" component={ProductDetail} />
+      <Stack.Screen name="ProductList" component={ProductList} />
       <Stack.Screen name="AddProduct" component={AddProduct} />
       <Stack.Screen name="AddStock" component={AddStock} />
       <Stack.Screen name="History" component={History} />
-      <Stack.Screen name="Signup" component={SignupScreen} />
     </Stack.Navigator>
   );
 };
@@ -73,6 +74,7 @@ const RootNavigator = () => {
         headerShown: false
       }}
     >
+      
       <Stack.Screen name="Splash" component={SplashScreen} />
       {isAuthenticated ? (
         <Stack.Screen 
@@ -85,6 +87,7 @@ const RootNavigator = () => {
       ) : (
         <Stack.Screen name="Login" component={LoginScreen} />
       )}
+      <Stack.Screen name="Signup" component={SignupScreen} />
     </Stack.Navigator>
   );
 };

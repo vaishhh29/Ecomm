@@ -18,7 +18,7 @@ export const AuthProvider = ({ children }) => {
       await new Promise(resolve => setTimeout(resolve, 1000));
       
       // Hardcoded demo credentials check
-      if (email === 'viky@example.com' && password === 'password') {
+      if (email === 'ecom@gmail.com' && password === '123456') {
         setUser({
           id: '1',
           name: 'Ecom360',
