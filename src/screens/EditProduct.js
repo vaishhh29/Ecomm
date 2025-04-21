@@ -28,6 +28,8 @@ const EditProduct = ({ route }) => {
   const [imageModalVisible, setImageModalVisible] = useState(false);
   const [categoryModalVisible, setCategoryModalVisible] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(categoryId);
+  const [subcategoryModalVisible, setSubcategoryModalVisible] = useState(false);
+  const [selectedSubcategory, setSelectedSubcategory] = useState(product.subcategoryId || '');
 
   // Sample categories data (in a real app, this would come from a global state or API)
   const categories = [
@@ -63,6 +65,40 @@ const EditProduct = ({ route }) => {
     }
   ];
 
+  // Sample subcategories data organized by categoryId
+  const subcategories = {
+    '1': [
+      { id: '101', name: 'Fresh Fruits', isActive: true },
+      { id: '102', name: 'Fresh Vegetables', isActive: true },
+      { id: '103', name: 'Organic Produce', isActive: true },
+      { id: '104', name: 'Herbs & Seasonings', isActive: true }
+    ],
+    '2': [
+      { id: '201', name: 'Milk & Yogurt', isActive: true },
+      { id: '202', name: 'Cheese', isActive: true },
+      { id: '203', name: 'Eggs', isActive: true },
+      { id: '204', name: 'Breakfast Cereals', isActive: true }
+    ],
+    '3': [
+      { id: '301', name: 'Chips & Crisps', isActive: true },
+      { id: '302', name: 'Cookies & Biscuits', isActive: true },
+      { id: '303', name: 'Soft Drinks', isActive: true },
+      { id: '304', name: 'Juices', isActive: true }
+    ],
+    '4': [
+      { id: '401', name: 'Bread', isActive: true },
+      { id: '402', name: 'Cakes', isActive: true },
+      { id: '403', name: 'Pastries', isActive: true },
+      { id: '404', name: 'Ice Cream', isActive: true }
+    ],
+    '5': [
+      { id: '501', name: 'Pasta & Noodles', isActive: true },
+      { id: '502', name: 'Rice & Grains', isActive: true },
+      { id: '503', name: 'Canned Foods', isActive: true },
+      { id: '504', name: 'Ready-to-eat', isActive: true }
+    ]
+  };
+
   // Sample image options for quick selection
   const imageOptions = [
     { id: 1, url: 'https://images.unsplash.com/photo-1568702846914-96b305d2aaeb?w=500&auto=format', label: 'Apples' },
@@ -74,6 +110,11 @@ const EditProduct = ({ route }) => {
     { id: 7, url: 'https://images.unsplash.com/photo-1527960471264-932f39eb5846?w=500&auto=format', label: 'Soft Drinks' },
     { id: 8, url: 'https://images.unsplash.com/photo-1549931319-a545dcf3bc73?w=500&auto=format', label: 'Bread' }
   ];
+
+  // Reset subcategory when category changes
+  useEffect(() => {
+    setSelectedSubcategory('');
+  }, [selectedCategory]);
 
   const handleSave = () => {
     // Validate required fields
@@ -92,6 +133,11 @@ const EditProduct = ({ route }) => {
       return;
     }
 
+    if (!selectedSubcategory) {
+      Alert.alert("Error", "Please select a subcategory");
+      return;
+    }
+
     if (!image) {
       Alert.alert("Error", "Please select or enter an image URL");
       return;
@@ -105,6 +151,7 @@ const EditProduct = ({ route }) => {
       discountPrice: discountPrice ? parseFloat(discountPrice) : parseFloat(originalPrice),
       description,
       categoryId: selectedCategory,
+      subcategoryId: selectedSubcategory,
       isActive,
       image
     };
@@ -162,6 +209,23 @@ const EditProduct = ({ route }) => {
   const handleCategorySelect = (category) => {
     setSelectedCategory(category.id);
     setCategoryModalVisible(false);
+  };
+
+  const handleSubcategorySelect = (subcategory) => {
+    setSelectedSubcategory(subcategory.id);
+    setSubcategoryModalVisible(false);
+  };
+
+  // Get current subcategories based on selected category
+  const currentSubcategories = subcategories[selectedCategory] || [];
+
+  // Get subcategory name for display
+  const getSubcategoryName = () => {
+    if (!selectedCategory || !selectedSubcategory) return "Select Subcategory";
+    
+    const subcategoryList = subcategories[selectedCategory] || [];
+    const subcategory = subcategoryList.find(sc => sc.id === selectedSubcategory);
+    return subcategory ? subcategory.name : "Select Subcategory";
   };
 
   return (
@@ -236,6 +300,31 @@ const EditProduct = ({ route }) => {
               ? categories.find(c => c.id === selectedCategory)?.name || "Select Category"
               : "Select Category"
             }
+          </Text>
+          <Text style={styles.dropdownEmoji}>🔽</Text>
+        </TouchableOpacity>
+        
+        {/* Subcategory Selection - NEW */}
+        <TouchableOpacity 
+          style={[
+            styles.categorySelector, 
+            { marginTop: 0 },
+            !selectedCategory && styles.disabledSelector
+          ]}
+          onPress={() => {
+            if (selectedCategory) {
+              setSubcategoryModalVisible(true);
+            } else {
+              Alert.alert("Error", "Please select a category first");
+            }
+          }}
+          disabled={!selectedCategory}
+        >
+          <Text style={[
+            styles.selectorLabel,
+            !selectedCategory && styles.disabledText
+          ]}>
+            {getSubcategoryName()}
           </Text>
           <Text style={styles.dropdownEmoji}>🔽</Text>
         </TouchableOpacity>
@@ -413,6 +502,62 @@ const EditProduct = ({ route }) => {
           </View>
         </View>
       </Modal>
+      
+      {/* Subcategory Selection Modal - NEW */}
+      <Modal
+        visible={subcategoryModalVisible}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setSubcategoryModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, styles.categoryModalContent]}>
+            <Text style={styles.modalTitle}>Select Subcategory</Text>
+            
+            <ScrollView style={styles.categoryList}>
+              {currentSubcategories.map(subcat => (
+                <TouchableOpacity
+                  key={subcat.id}
+                  style={[
+                    styles.categoryItem,
+                    selectedSubcategory === subcat.id && styles.selectedCategory
+                  ]}
+                  onPress={() => handleSubcategorySelect(subcat)}
+                >
+                  <View style={styles.categoryItemContent}>
+                    <Text 
+                      style={[
+                        styles.categoryText,
+                        selectedSubcategory === subcat.id && styles.selectedCategoryText
+                      ]}
+                    >
+                      {subcat.name}
+                    </Text>
+                  </View>
+                  {selectedSubcategory === subcat.id && (
+                    <Text style={styles.checkmark}>✓</Text>
+                  )}
+                </TouchableOpacity>
+              ))}
+              
+              {currentSubcategories.length === 0 && (
+                <View style={styles.noSubcatsContainer}>
+                  <Text style={styles.noSubcatsText}>
+                    No subcategories available for this category
+                  </Text>
+                </View>
+              )}
+            </ScrollView>
+            
+            <TouchableOpacity 
+              style={styles.closeButton}
+              onPress={() => setSubcategoryModalVisible(false)}
+            >
+              <Text style={styles.closeButtonText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -496,6 +641,13 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     padding: 10,
     marginBottom: 15,
+  },
+  disabledSelector: {
+    backgroundColor: '#f0f0f0',
+    borderColor: '#e0e0e0',
+  },
+  disabledText: {
+    color: '#aaa',
   },
   selectorLabel: {
     fontSize: 16,
@@ -669,6 +821,14 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#333',
   },
+  noSubcatsContainer: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  noSubcatsText: {
+    color: '#666',
+    fontStyle: 'italic',
+  }
 });
 
 export default EditProduct;

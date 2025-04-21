@@ -7,10 +7,20 @@ import {
   TouchableOpacity, 
   Image
 } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 
-const ProductCard = ({ product, onPress, onToggleStatus }) => {
+const ProductCard = ({ product, onToggleStatus, categoryId }) => {
+  const navigation = useNavigation();
+  
+  const handleProductPress = () => {
+    navigation.navigate('EditProduct', {
+      product,
+      categoryId
+    });
+  };
+  
   return (
-    <TouchableOpacity style={styles.productCard} onPress={() => onPress(product)}>
+    <TouchableOpacity style={styles.productCard} onPress={handleProductPress}>
       <View style={styles.productInfo}>
         <Image 
           source={{ uri: product.image || 'https://via.placeholder.com/50' }} 
