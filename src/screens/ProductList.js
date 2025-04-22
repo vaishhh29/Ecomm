@@ -1,5 +1,5 @@
 // screens/ProductList.js
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   View, 
   Text, 
@@ -7,13 +7,16 @@ import {
   TouchableOpacity, 
   ScrollView, 
   Image,
-  Alert
+  Alert,
+  ActivityIndicator
 } from 'react-native';
 import Header from '../components/Header';
 import { useNavigation } from '@react-navigation/native';
 import ProductCard from '../components/ProductCard';
 import AddProductModal from '../components/AddProductModal';
 import AddSubcategoryModal from '../components/AddSubcategoryModal';
+
+const API_URL = 'https://1291-106-200-11-198.ngrok-free.app/ecomapp';
 
 const ProductList = ({ route }) => {
   const navigation = useNavigation();
@@ -23,52 +26,174 @@ const ProductList = ({ route }) => {
   const [addProductModalVisible, setAddProductModalVisible] = useState(false);
   const [addSubcategoryModalVisible, setAddSubcategoryModalVisible] = useState(false);
   const [selectedSubcategory, setSelectedSubcategory] = useState(null);
-  const [categories, setCategories] = useState([
-    {
-      id: '1',
-      name: 'Fruits & Vegetables',
-      isActive: true,
-      image: 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=500&auto=format',
-      subcategories: [
-        {
-          id: '101',
-          name: 'Fruits',
-          isActive: true,
-          image: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=500&auto=format',
-          products: [
-            { id: '1001', name: 'Apples', isActive: true, price: 120, discountPrice: 99, image: 'https://images.unsplash.com/photo-1568702846914-96b305d2aaeb?w=500&auto=format' },
-            { id: '1002', name: 'Bananas', isActive: true, price: 60, discountPrice: 55, image: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=500&auto=format' },
-            { id: '1003', name: 'Oranges', isActive: true, price: 80, discountPrice: 70, image: 'https://images.unsplash.com/photo-1547514701-42782101795e?w=500&auto=format' },
-          ]
-        },
-        {
-          id: '102',
-          name: 'Vegetables',
-          isActive: true,
-          image: 'https://images.unsplash.com/photo-1566385101042-1a0aa0c1268c?w=500&auto=format',
-          products: [
-            { id: '2001', name: 'Tomatoes', isActive: true, price: 40, discountPrice: 35, image: 'https://images.unsplash.com/photo-1592924357229-a41f1e32e3db?w=500&auto=format' },
-            { id: '2002', name: 'Potatoes', isActive: true, price: 30, discountPrice: 25, image: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=500&auto=format' },
-            { id: '2003', name: 'Onions', isActive: false, price: 35, discountPrice: 30, image: 'https://images.unsplash.com/photo-1620574387735-3624d15eb751?w=500&auto=format' },
-          ]
+  const [categories, setCategories] = useState([]);
+  const [subcategories, setSubcategories] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [subcategoriesLoading, setSubcategoriesLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [subcategoriesError, setSubcategoriesError] = useState(null);
+  const [productsError, setProductsError] = useState(null);
+  
+  // Fetch categories from the API
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        setLoading(true);
+        const response = await fetch(`${API_URL}/categories/`);
+        
+        if (!response.ok) {
+          throw new Error(`HTTP error! Status: ${response.status}`);
         }
-      ],
-      products: []
-    },
-    {
-      id: '2',
-      name: 'Dairy & Breakfast',
-      isActive: true,
-      image: 'https://images.unsplash.com/photo-1495147466023-ac5c588e2e94?w=500&auto=format',
-      subcategories: [],
-      products: [
-        { id: '201', name: 'Milk', isActive: true, price: 60, discountPrice: 55, image: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?w=500&auto=format' },
-        { id: '202', name: 'Butter', isActive: true, price: 120, discountPrice: 110, image: 'https://images.unsplash.com/photo-1589985270826-4b7bb135bc9d?w=500&auto=format' }
-      ]
-    }
-  ]);
+        
+        const data = await response.json();
+        
+        // Transform API data to match our app structure
+        const transformedCategories = data.map(cat => ({
+          id: cat.id.toString(),  // Convert number to string to maintain consistency
+          name: cat.name,
+          isActive: cat.is_active,
+          image: cat.image
+        }));
+        
+        setCategories(transformedCategories);
+        setError(null);
+      } catch (err) {
+        console.error('Error fetching categories:', err);
+        setError('Failed to load categories. Please try again later.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    fetchCategories();
+  }, []);
+  
+  // Fetch subcategories from the API based on the selected category
+  useEffect(() => {
+    const fetchSubcategories = async () => {
+      if (!category || !category.id) return;
+      
+      try {
+        setSubcategoriesLoading(true);
+        // Fetch subcategories specific to the selected category
+        const response = await fetch(`${API_URL}/subcategories/?category_id=${category.id}`);
+        
+        if (!response.ok) {
+          throw new Error(`HTTP error! Status: ${response.status}`);
+        }
+        
+        const data = await response.json();
+        
+        // Transform API data to match our app structure
+        const transformedSubcategories = data.map(sub => ({
+          id: sub.id.toString(),  // Convert number to string to maintain consistency
+          name: sub.name,
+          categoryId: sub.category_id.toString(), // Convert to string for consistency
+          isActive: sub.is_active,
+          image: sub.image
+        }));
+        
+        setSubcategories(transformedSubcategories);
+        setSubcategoriesError(null);
+      } catch (err) {
+        console.error('Error fetching subcategories:', err);
+        setSubcategoriesError('Failed to load subcategories. Please try again later.');
+      } finally {
+        setSubcategoriesLoading(false);
+      }
+    };
+    
+    fetchSubcategories();
+  }, [category]);
+  
+  // Fetch products based on category and subcategory selection
+  useEffect(() => {
+    const fetchProducts = async () => {
+      if (!category || !category.id) return;
+      
+      try {
+        setProductsLoading(true);
+        // URL for API request
+        let url = `${API_URL}/products/?category_id=${category.id}`;
+        
+        // Add subcategory filter if a subcategory is selected
+        if (selectedSubcategory) {
+          url += `&subcategory_id=${selectedSubcategory.id}`;
+        }
+        
+        const response = await fetch(url);
+        
+        if (!response.ok) {
+          throw new Error(`HTTP error! Status: ${response.status}`);
+        }
+        
+        const data = await response.json();
+        
+        // Transform API data to match our app structure
+        const transformedProducts = data.map(prod => ({
+          id: prod.id.toString(),
+          name: prod.name,
+          categoryId: prod.category_id.toString(),
+          subcategoryId: prod.subcategory_id ? prod.subcategory_id.toString() : null,
+          isActive: prod.is_active,
+          price: prod.price,
+          discountPrice: prod.discount_price,
+          image: prod.image
+        }));
+        
+        setProducts(transformedProducts);
+        setProductsError(null);
+      } catch (err) {
+        console.error('Error fetching products:', err);
+        setProductsError('Failed to load products. Please try again later.');
+      } finally {
+        setProductsLoading(false);
+      }
+    };
+    
+    fetchProducts();
+  }, [category, selectedSubcategory]);
   
   // Check if there's a valid category from route params
+  if (loading) {
+    return (
+      <View style={styles.container}>
+        <Header 
+          title="Loading..."
+          onMenuPress={() => navigation.openDrawer()}
+          onBackPress={() => navigation.goBack()} 
+        />
+        <View style={styles.loaderContainer}>
+          <ActivityIndicator size="large" color="#2e8b57" />
+          <Text style={styles.loadingText}>Loading categories...</Text>
+        </View>
+      </View>
+    );
+  }
+  
+  if (error) {
+    return (
+      <View style={styles.container}>
+        <Header 
+          title="Error"
+          onMenuPress={() => navigation.openDrawer()}
+          onBackPress={() => navigation.goBack()} 
+        />
+        <View style={styles.emptyStateContainer}>
+          <Text style={styles.errorText}>{error}</Text>
+          <TouchableOpacity 
+            style={styles.backButton} 
+            onPress={() => navigation.goBack()}
+          >
+            <Text style={styles.backButtonText}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+  
   if (!category || !category.id) {
     return (
       <View style={styles.container}>
@@ -93,9 +218,9 @@ const ProductList = ({ route }) => {
   // Find the current category from the categories array with safety check
   const currentCategory = categories.find(cat => cat.id === category.id) || category;
   
-  // Make sure subcategories is always an array
-  const subcategories = currentCategory.subcategories || [];
-  const hasSubcategories = subcategories.length > 0;
+  // Get subcategories for the current category
+  const currentSubcategories = subcategories;
+  const hasSubcategories = currentSubcategories.length > 0;
   
   // Function to handle subcategory selection
   const handleSubcategorySelect = (subcategory) => {
@@ -104,159 +229,129 @@ const ProductList = ({ route }) => {
   
   // Function to handle product selection
   const handleProductSelect = (product) => {
-    // Navigate to product detail screen (you can implement this later)
     Alert.alert("Product Selected", `You selected ${product.name}`);
   };
   
   // Function to toggle product active status
-  const handleToggleProductStatus = (productId) => {
-    const updatedCategories = [...categories];
-    const categoryIndex = updatedCategories.findIndex(cat => cat.id === currentCategory.id);
-    
-    // Safety check
-    if (categoryIndex === -1) {
-      console.error("Category not found");
-      return;
-    }
-    
-    if (selectedSubcategory) {
-      // Toggle product in subcategory
-      const subcategoryIndex = updatedCategories[categoryIndex].subcategories?.findIndex(
-        sub => sub.id === selectedSubcategory.id
+  const handleToggleProductStatus = async (productId) => {
+    try {
+      const productToUpdate = products.find(product => product.id === productId);
+      if (!productToUpdate) return;
+      
+      // Update locally first for UI responsiveness
+      const updatedProducts = products.map(product => 
+        product.id === productId 
+          ? { ...product, isActive: !product.isActive } 
+          : product
       );
+      setProducts(updatedProducts);
       
-      // Safety check
-      if (subcategoryIndex === -1 || subcategoryIndex === undefined) {
-        console.error("Subcategory not found");
-        return;
-      }
-      
-      // Ensure products array exists
-      if (!updatedCategories[categoryIndex].subcategories[subcategoryIndex].products) {
-        updatedCategories[categoryIndex].subcategories[subcategoryIndex].products = [];
-      }
-      
-      updatedCategories[categoryIndex].subcategories[subcategoryIndex].products = 
-        updatedCategories[categoryIndex].subcategories[subcategoryIndex].products.map(product => 
-          product.id === productId 
-            ? { ...product, isActive: !product.isActive } 
-            : product
-        );
-    } else {
-      // Toggle product in category
-      // Ensure products array exists
-      if (!updatedCategories[categoryIndex].products) {
-        updatedCategories[categoryIndex].products = [];
-      }
-      
-      updatedCategories[categoryIndex].products = 
-        updatedCategories[categoryIndex].products.map(product => 
-          product.id === productId 
-            ? { ...product, isActive: !product.isActive } 
-            : product
-        );
+      // In a real implementation, you would update on the server as well:
+      // const response = await fetch(`${API_URL}/products/${productId}/`, {
+      //   method: 'PATCH',
+      //   headers: {
+      //     'Content-Type': 'application/json',
+      //   },
+      //   body: JSON.stringify({ is_active: !productToUpdate.isActive })
+      // });
+      // if (!response.ok) throw new Error('Failed to update product status');
+    } catch (err) {
+      console.error('Error updating product:', err);
+      Alert.alert('Error', 'Failed to update product status');
     }
-    
-    setCategories(updatedCategories);
   };
   
   // Function to add a new product
-  const handleAddProduct = (newProduct) => {
-    const updatedCategories = [...categories];
-    const categoryIndex = updatedCategories.findIndex(cat => cat.id === currentCategory.id);
-    
-    // Check if category exists
-    if (categoryIndex === -1) {
-      console.error("Category not found");
-      Alert.alert("Error", "Category not found");
-      return;
+  const handleAddProduct = async (newProduct) => {
+    try {
+      // For demonstration, we're adding locally, but in a real app you'd POST to the API
+      const productId = `prod_${Date.now()}`;
+      
+      const productToAdd = {
+        ...newProduct,
+        id: productId,
+        categoryId: currentCategory.id,
+        subcategoryId: newProduct.subcategoryId || null
+      };
+      
+      setProducts([...products, productToAdd]);
+      
+      // In real implementation, you would add to the server:
+      // const response = await fetch(`${API_URL}/products/`, {
+      //   method: 'POST',
+      //   headers: {
+      //     'Content-Type': 'application/json',
+      //   },
+      //   body: JSON.stringify({
+      //     name: newProduct.name,
+      //     category_id: currentCategory.id,
+      //     subcategory_id: newProduct.subcategoryId || null,
+      //     is_active: newProduct.isActive,
+      //     price: newProduct.price,
+      //     discount_price: newProduct.discountPrice,
+      //     image: newProduct.image
+      //   })
+      // });
+      // if (!response.ok) throw new Error('Failed to add product');
+      // const data = await response.json();
+      // setProducts([...products, transformProductFromAPI(data)]);
+    } catch (err) {
+      console.error('Error adding product:', err);
+      Alert.alert('Error', 'Failed to add product');
     }
-    
-    if (selectedSubcategory && newProduct.subcategory === selectedSubcategory.id) {
-      // Add product to selected subcategory
-      const subcategoryIndex = updatedCategories[categoryIndex].subcategories?.findIndex(
-        sub => sub.id === selectedSubcategory.id
-      );
-      
-      if (subcategoryIndex !== -1 && subcategoryIndex !== undefined) {
-        // Ensure subcategory has products array
-        if (!updatedCategories[categoryIndex].subcategories[subcategoryIndex].products) {
-          updatedCategories[categoryIndex].subcategories[subcategoryIndex].products = [];
-        }
-        updatedCategories[categoryIndex].subcategories[subcategoryIndex].products.push(newProduct);
-      } else {
-        console.error("Subcategory not found");
-        Alert.alert("Error", "Subcategory not found");
-        return;
-      }
-    } else if (newProduct.subcategory) {
-      // Add product to specified subcategory
-      // Ensure subcategories array exists
-      if (!updatedCategories[categoryIndex].subcategories) {
-        updatedCategories[categoryIndex].subcategories = [];
-      }
-      
-      const subcategoryIndex = updatedCategories[categoryIndex].subcategories.findIndex(
-        sub => sub.id === newProduct.subcategory
-      );
-      
-      if (subcategoryIndex !== -1) {
-        // Ensure products array exists
-        if (!updatedCategories[categoryIndex].subcategories[subcategoryIndex].products) {
-          updatedCategories[categoryIndex].subcategories[subcategoryIndex].products = [];
-        }
-        updatedCategories[categoryIndex].subcategories[subcategoryIndex].products.push(newProduct);
-      } else {
-        console.error("Subcategory not found");
-        Alert.alert("Error", "Subcategory not found");
-        return;
-      }
-    } else {
-      // Add product directly to category
-      // Initialize products array if it doesn't exist
-      if (!updatedCategories[categoryIndex].products) {
-        updatedCategories[categoryIndex].products = [];
-      }
-      updatedCategories[categoryIndex].products.push(newProduct);
-    }
-    
-    setCategories(updatedCategories);
   };
   
   // Function to add a new subcategory
-  const handleAddSubcategory = (newSubcategory) => {
-    const updatedCategories = [...categories];
-    const categoryIndex = updatedCategories.findIndex(cat => cat.id === currentCategory.id);
-    
-    if (categoryIndex === -1) {
-      console.error("Category not found");
-      Alert.alert("Error", "Category not found");
-      return;
-    }
-    
-    // Initialize subcategories array if it doesn't exist
-    if (!updatedCategories[categoryIndex].subcategories) {
-      updatedCategories[categoryIndex].subcategories = [];
-    }
-    
-    updatedCategories[categoryIndex].subcategories.push(newSubcategory);
-    setCategories(updatedCategories);
-  };
-
-  // Get products to display based on selection with safety checks
-  const getProductsToDisplay = () => {
-    if (selectedSubcategory) {
-      return selectedSubcategory.products || [];
-    } else if (currentCategory) {
-      return currentCategory.products || [];
-    } else {
-      return [];
+  const handleAddSubcategory = async (newSubcategory) => {
+    try {
+      // For demonstration, we're adding locally, but in a real app you'd POST to the API
+      const subcategoryId = `sub_${Date.now()}`;
+      
+      const subcategoryToAdd = {
+        ...newSubcategory,
+        id: subcategoryId,
+        categoryId: currentCategory.id
+      };
+      
+      setSubcategories([...subcategories, subcategoryToAdd]);
+      
+      // In real implementation, you would add to the server:
+      // const response = await fetch(`${API_URL}/subcategories/`, {
+      //   method: 'POST',
+      //   headers: {
+      //     'Content-Type': 'application/json',
+      //   },
+      //   body: JSON.stringify({
+      //     name: newSubcategory.name,
+      //     category_id: currentCategory.id,
+      //     is_active: newSubcategory.isActive,
+      //     image: newSubcategory.image
+      //   })
+      // });
+      // if (!response.ok) throw new Error('Failed to add subcategory');
+      // const data = await response.json();
+      // setSubcategories([...subcategories, transformSubcategoryFromAPI(data)]);
+    } catch (err) {
+      console.error('Error adding subcategory:', err);
+      Alert.alert('Error', 'Failed to add subcategory');
     }
   };
 
   // Function to clear subcategory selection
   const clearSubcategorySelection = () => {
     setSelectedSubcategory(null);
+  };
+
+  // Default subcategory image fallback
+  const getSubcategoryImage = (subcategory) => {
+    if (!subcategory.image) return 'https://via.placeholder.com/60?text=' + encodeURIComponent(subcategory.name);
+    
+    // Format the image URL correctly if it's a relative path from the server
+    if (subcategory.image.startsWith('/media')) {
+      return `https://1291-106-200-11-198.ngrok-free.app${subcategory.image}`;
+    }
+    
+    return subcategory.image;
   };
 
   return (
@@ -267,59 +362,77 @@ const ProductList = ({ route }) => {
         onBackPress={() => navigation.goBack()} 
       />
       
-      {/* Subcategories Section - Only render if has subcategories */}
-      {hasSubcategories && (
+      {/* Show subcategories error if any */}
+      {subcategoriesError && (
+        <View style={styles.errorBanner}>
+          <Text style={styles.errorBannerText}>{subcategoriesError}</Text>
+        </View>
+      )}
+      
+      {/* Subcategories Loading State */}
+      {subcategoriesLoading ? (
         <View style={styles.subcategoriesContainer}>
           <Text style={styles.sectionTitle}>Subcategories</Text>
-          
-          <ScrollView 
-            horizontal 
-            showsHorizontalScrollIndicator={false}
-            style={styles.subcategoriesScroll}
-          >
-            {/* "All" option to show all products */}
-            <TouchableOpacity 
-              style={[
-                styles.subcategoryItem, 
-                !selectedSubcategory && styles.selectedSubcategory
-              ]} 
-              onPress={clearSubcategorySelection}
-            >
-              <View style={styles.subcategoryImageContainer}>
-                <Image 
-                  source={{ uri: currentCategory.image }} 
-                  style={styles.subcategoryImage} 
-                />
-              </View>
-              <Text style={[
-                styles.subcategoryName,
-                !selectedSubcategory && styles.selectedSubcategoryName
-              ]}>All</Text>
-            </TouchableOpacity>
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="small" color="#2e8b57" />
+            <Text style={styles.smallLoadingText}>Loading subcategories...</Text>
+          </View>
+        </View>
+      ) : (
+        /* Subcategories Section - Only render if has subcategories */
+        hasSubcategories && (
+          <View style={styles.subcategoriesContainer}>
+            <Text style={styles.sectionTitle}>Subcategories</Text>
             
-            {subcategories.map(subcategory => (
+            <ScrollView 
+              horizontal 
+              showsHorizontalScrollIndicator={false}
+              style={styles.subcategoriesScroll}
+            >
+              {/* "All" option to show all products */}
               <TouchableOpacity 
-                key={subcategory.id}
                 style={[
-                  styles.subcategoryItem,
-                  selectedSubcategory?.id === subcategory.id && styles.selectedSubcategory
+                  styles.subcategoryItem, 
+                  !selectedSubcategory && styles.selectedSubcategory
                 ]} 
-                onPress={() => handleSubcategorySelect(subcategory)}
+                onPress={clearSubcategorySelection}
               >
                 <View style={styles.subcategoryImageContainer}>
                   <Image 
-                    source={{ uri: subcategory.image || 'https://via.placeholder.com/60' }} 
+                    source={{ uri: currentCategory.image || 'https://via.placeholder.com/60?text=All' }} 
                     style={styles.subcategoryImage} 
                   />
                 </View>
                 <Text style={[
                   styles.subcategoryName,
-                  selectedSubcategory?.id === subcategory.id && styles.selectedSubcategoryName
-                ]}>{subcategory.name}</Text>
+                  !selectedSubcategory && styles.selectedSubcategoryName
+                ]}>All</Text>
               </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
+              
+              {currentSubcategories.map(subcategory => (
+                <TouchableOpacity 
+                  key={subcategory.id}
+                  style={[
+                    styles.subcategoryItem,
+                    selectedSubcategory?.id === subcategory.id && styles.selectedSubcategory
+                  ]} 
+                  onPress={() => handleSubcategorySelect(subcategory)}
+                >
+                  <View style={styles.subcategoryImageContainer}>
+                    <Image 
+                      source={{ uri: getSubcategoryImage(subcategory) }} 
+                      style={styles.subcategoryImage} 
+                    />
+                  </View>
+                  <Text style={[
+                    styles.subcategoryName,
+                    selectedSubcategory?.id === subcategory.id && styles.selectedSubcategoryName
+                  ]}>{subcategory.name}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )
       )}
       
       {/* Add Subcategory Button */}
@@ -336,22 +449,35 @@ const ProductList = ({ route }) => {
           {selectedSubcategory ? selectedSubcategory.name : 'All Products'}
         </Text>
         
-        <ScrollView style={styles.content}>
-          {getProductsToDisplay().map(product => (
-            <ProductCard 
-              key={product.id} 
-              product={product} 
-              onPress={handleProductSelect}
-              onToggleStatus={handleToggleProductStatus}
-            />
-          ))}
-          
-          {getProductsToDisplay().length === 0 && (
-            <View style={styles.emptyStateContainer}>
-              <Text style={styles.emptyStateText}>No products available</Text>
-            </View>
-          )}
-        </ScrollView>
+        {productsLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#2e8b57" />
+            <Text style={styles.loadingText}>Loading products...</Text>
+          </View>
+        ) : (
+          <ScrollView style={styles.content}>
+            {productsError ? (
+              <View style={styles.errorContainer}>
+                <Text style={styles.errorText}>{productsError}</Text>
+              </View>
+            ) : (
+              products.length > 0 ? (
+                products.map(product => (
+                  <ProductCard 
+                    key={product.id} 
+                    product={product} 
+                    onPress={handleProductSelect}
+                    onToggleStatus={handleToggleProductStatus}
+                  />
+                ))
+              ) : (
+                <View style={styles.emptyStateContainer}>
+                  <Text style={styles.emptyStateText}>No products available</Text>
+                </View>
+              )
+            )}
+          </ScrollView>
+        )}
       </View>
       
       {/* Add Product Button */}
@@ -370,6 +496,8 @@ const ProductList = ({ route }) => {
         onSave={handleAddProduct}
         categories={categories}
         defaultCategory={currentCategory}
+        subcategories={currentSubcategories}
+        selectedSubcategory={selectedSubcategory}
       />
       
       {/* Add Subcategory Modal */}
@@ -462,6 +590,10 @@ const styles = StyleSheet.create({
     color: '#d9534f',
     marginBottom: 20,
   },
+  errorContainer: {
+    padding: 20,
+    alignItems: 'center',
+  },
   addButton: {
     position: 'absolute',
     bottom: 20,
@@ -508,6 +640,37 @@ const styles = StyleSheet.create({
     color: '#555',
     fontSize: 14,
     fontWeight: '500',
+  },
+  loaderContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingContainer: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: '#555',
+  },
+  smallLoadingText: {
+    marginTop: 5,
+    fontSize: 14,
+    color: '#777',
+  },
+  errorBanner: {
+    padding: 10,
+    backgroundColor: '#ffecec',
+    borderWidth: 1,
+    borderColor: '#f5c6cb',
+    marginBottom: 5,
+  },
+  errorBannerText: {
+    color: '#721c24',
+    fontSize: 14,
+    textAlign: 'center',
   }
 });
 

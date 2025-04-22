@@ -67,11 +67,30 @@ const Sidebar = (props) => {
             source={require('../assets/profile2.png')}
             style={styles.profileImage}
           />
-          <Text style={styles.profileName}>{user?.name || 'Admin'}</Text>
-          <Text style={styles.profileEmail}>{user?.email || 'admin@blinkit.com'}</Text>
+          {/* Display username if available, otherwise fallback to role or "User" */}
+          <Text style={styles.profileName}>{user?.username || user?.name || user?.role || 'User'}</Text>
+          
+          {/* Display mobile number instead of email */}
+          <Text style={styles.profileEmail}>{user?.mobile || 'No mobile number'}</Text>
+          
+          {/* If you want to show the role, you can add this */}
+          {user?.role && (
+            <View style={styles.roleBadge}>
+              <Text style={styles.roleText}>{user.role}</Text>
+            </View>
+          )}
         </View>
         
         <ScrollView style={styles.menuContainer}>
+          {/* Profile - Added new menu item */}
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => navigateToScreen('ProfileScreen')}
+          >
+            <Text style={styles.menuEmoji}>👤</Text>
+            <Text style={styles.menuText}>Profile</Text>
+          </TouchableOpacity>
+          
           {/* Dashboard */}
           <TouchableOpacity
             style={styles.menuItem}
@@ -178,6 +197,19 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#333',
   },
+  roleBadge: {
+    backgroundColor: '#FFC300',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginTop: 8,
+  },
+  roleText: {
+    color: '#000',
+    fontSize: 12,
+    fontWeight: 'bold',
+    textTransform: 'capitalize',
+  }
 });
 
 export default Sidebar;

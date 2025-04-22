@@ -20,6 +20,7 @@ import EditProduct from '../screens/EditProduct';
 
 // Import Auth Provider
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import ProfileScreen from '../screens/ProfileScreen';
 
 const Stack = createStackNavigator();
 const Drawer = createDrawerNavigator();
@@ -33,6 +34,7 @@ const MainStack = () => {
       }}
     >
       <Stack.Screen name="DashboardScreen" component={Dashboard} />
+      <Stack.Screen name="ProfileScreen" component={ProfileScreen} />
       <Stack.Screen name="AddCategory" component={AddCategory} />
       <Stack.Screen name="EditProduct" component={EditProduct} />
       <Stack.Screen name="CategoryDetail" component={CategoryDetail} />

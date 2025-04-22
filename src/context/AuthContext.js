@@ -33,6 +33,7 @@ const DUMMY_USER_DATA = {
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [tokens, setTokens] = useState({ access: null, refresh: null });
   
   const login = async (mobileNumber, password) => {
     setIsLoading(true);
@@ -53,7 +54,7 @@ export const AuthProvider = ({ children }) => {
       
       // If static auth fails, try the actual API
       try {
-        const response = await fetch('https://api.capture360.ai/ecomapp/login/', {
+        const response = await fetch('https://1291-106-200-11-198.ngrok-free.app/ecomapp/login/', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -67,15 +68,25 @@ export const AuthProvider = ({ children }) => {
         const data = await response.json();
         
         if (response.ok) {
-          // Assuming the API returns user details on successful login
-          setUser({
-            id: data.user_id || '1',
-            name: data.name || 'User',
-            mobile: mobileNumber,
-            // Store token if the API returns one
-            token: data.token || null,
-            addresses: data.addresses || []
+          // Store the tokens
+          setTokens({
+            access: data.access,
+            refresh: data.refresh
           });
+          
+          // Process user data from API response
+          const userData = {
+            id: data.user.id.toString(),
+            username: data.user.username,
+            mobile: data.user.mobile_number,
+            role: data.user.role,
+            // Store token for easy access
+            token: data.access,
+            // Add empty addresses array if not provided by API
+            addresses: []
+          };
+          
+          setUser(userData);
           setIsLoading(false);
           return true;
         } else {
@@ -98,13 +109,84 @@ export const AuthProvider = ({ children }) => {
   
   const logout = () => {
     setUser(null);
+    setTokens({ access: null, refresh: null });
   };
   
   const addAddress = (address) => {
     setUser(prevUser => ({
       ...prevUser,
-      addresses: [...prevUser.addresses, address]
+      addresses: [...(prevUser.addresses || []), address]
     }));
+  };
+  
+  // Function to refresh the token when needed
+  const refreshToken = async () => {
+    if (!tokens.refresh) return false;
+    
+    try {
+      const response = await fetch('https://1291-106-200-11-198.ngrok-free.app/ecomapp/token/refresh/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          refresh: tokens.refresh
+        }),
+      });
+      
+      const data = await response.json();
+      
+      if (response.ok) {
+        setTokens(prev => ({
+          ...prev,
+          access: data.access
+        }));
+        return true;
+      } else {
+        // If refresh token fails, logout the user
+        logout();
+        return false;
+      }
+    } catch (error) {
+      console.error('Token refresh error:', error);
+      logout();
+      return false;
+    }
+  };
+  
+  // Helper function to get the authenticated fetch with token
+  const authFetch = async (url, options = {}) => {
+    if (!tokens.access) return null;
+    
+    const fetchOptions = {
+      ...options,
+      headers: {
+        ...options.headers,
+        'Authorization': `Bearer ${tokens.access}`,
+        'Content-Type': 'application/json',
+      },
+    };
+    
+    try {
+      let response = await fetch(url, fetchOptions);
+      
+      // If unauthorized, try to refresh the token
+      if (response.status === 401) {
+        const refreshed = await refreshToken();
+        if (refreshed) {
+          // Update authorization header with new token
+          fetchOptions.headers.Authorization = `Bearer ${tokens.access}`;
+          response = await fetch(url, fetchOptions);
+        } else {
+          return null;
+        }
+      }
+      
+      return response;
+    } catch (error) {
+      console.error('Auth fetch error:', error);
+      return null;
+    }
   };
   
   return (
@@ -115,7 +197,10 @@ export const AuthProvider = ({ children }) => {
         isAuthenticated: !!user,
         login,
         logout,
-        addAddress
+        addAddress,
+        authFetch,
+        refreshToken,
+        tokens
       }}
     >
       {children}

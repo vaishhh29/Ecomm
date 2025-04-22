@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ScrollView, Modal } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ScrollView, Modal, SafeAreaView } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 
 const SignupScreen = ({ navigation }) => {
   const [mobileNumber, setMobileNumber] = useState('');
   const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [role, setRole] = useState('Shop_Keeper');
@@ -19,7 +20,7 @@ const SignupScreen = ({ navigation }) => {
   
   const handleSignup = async () => {
     // Form validation
-    if (!mobileNumber || !password || !confirmPassword || !role) {
+    if (!mobileNumber || !password || !confirmPassword || !role || !username) {
       Alert.alert('Missing Information', 'Please fill in all required fields');
       return;
     }
@@ -42,11 +43,12 @@ const SignupScreen = ({ navigation }) => {
     try {
       setIsLoading(true);
       
-      // Prepare the data for the API request including email and role
+      // Prepare the data for the API request including username, email and role
       const userData = {
         mobile_number: parseInt(mobileNumber),
         password: password,
-        role: role
+        role: role,
+        username: username
       };
       
       // Add email to payload if provided
@@ -101,115 +103,138 @@ const SignupScreen = ({ navigation }) => {
   };
   
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.content}>
-        <Text style={styles.title}>Quick Delivery</Text>
-        <Text style={styles.subtitle}>Create a new account</Text>
-        
-        <View style={styles.form}>
-          <Text style={styles.label}>Mobile Number <Text style={styles.required}>*</Text></Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Enter your 10-digit number"
-            keyboardType="phone-pad"
-            value={mobileNumber}
-            onChangeText={setMobileNumber}
-            maxLength={10}
-          />
+    <SafeAreaView style={styles.container}>
+      <ScrollView contentContainerStyle={styles.scrollContainer}>
+        <View style={styles.content}>
+          <Text style={styles.title}>Quick Delivery</Text>
+          <Text style={styles.subtitle}>Create a new account</Text>
           
-          <Text style={styles.label}>Email Address</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Enter your email address"
-            keyboardType="email-address"
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-          />
-          
-          <Text style={styles.label}>Password <Text style={styles.required}>*</Text></Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Create a password"
-            secureTextEntry
-            value={password}
-            onChangeText={setPassword}
-          />
-          
-          <Text style={styles.label}>Confirm Password <Text style={styles.required}>*</Text></Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Confirm your password"
-            secureTextEntry
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-          />
-          
-          <Text style={styles.label}>Role <Text style={styles.required}>*</Text></Text>
-          <TouchableOpacity 
-            style={styles.dropdownButton}
-            onPress={() => setShowRoleModal(true)}
-          >
-            <Text style={styles.dropdownButtonText}>{getCurrentRoleLabel()}</Text>
-            <Text style={styles.dropdownIcon}>▼</Text>
-          </TouchableOpacity>
-          
-          <Modal
-            transparent={true}
-            visible={showRoleModal}
-            animationType="slide"
-            onRequestClose={() => setShowRoleModal(false)}
-          >
-            <TouchableOpacity 
-              style={styles.modalOverlay}
-              activeOpacity={1}
-              onPress={() => setShowRoleModal(false)}
+          <View style={styles.form}>
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Mobile Number <Text style={styles.required}>*</Text></Text>
+              <TextInput
+                style={styles.input}
+                placeholder=""
+                keyboardType="phone-pad"
+                value={mobileNumber}
+                onChangeText={setMobileNumber}
+                maxLength={10}
+              />
+            </View>
+            
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Username <Text style={styles.required}>*</Text></Text>
+              <TextInput
+                style={styles.input}
+                placeholder=""
+                value={username}
+                onChangeText={setUsername}
+                autoCapitalize="none"
+              />
+            </View>
+            
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Email Address</Text>
+              <TextInput
+                style={styles.input}
+                placeholder=""
+                keyboardType="email-address"
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+              />
+            </View>
+            
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Password <Text style={styles.required}>*</Text></Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Password"
+                secureTextEntry
+                value={password}
+                onChangeText={setPassword}
+              />
+            </View>
+            
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Confirm Password <Text style={styles.required}>*</Text></Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Confirm password"
+                secureTextEntry
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+              />
+            </View>
+            
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Role <Text style={styles.required}>*</Text></Text>
+              <TouchableOpacity 
+                style={styles.dropdownButton}
+                onPress={() => setShowRoleModal(true)}
+              >
+                <Text style={styles.dropdownButtonText}>{getCurrentRoleLabel()}</Text>
+                <Text style={styles.dropdownIcon}>▼</Text>
+              </TouchableOpacity>
+            </View>
+            
+            <TouchableOpacity
+              style={styles.button}
+              onPress={handleSignup}
+              disabled={isLoading}
             >
-              <View style={styles.modalContent}>
-                <Text style={styles.modalTitle}>Select Role</Text>
-                {roleOptions.map((option) => (
-                  <TouchableOpacity
-                    key={option.value}
-                    style={[
-                      styles.optionItem,
-                      role === option.value && styles.selectedOption
-                    ]}
-                    onPress={() => {
-                      setRole(option.value);
-                      setShowRoleModal(false);
-                    }}
-                  >
-                    <Text style={[
-                      styles.optionText,
-                      role === option.value && styles.selectedOptionText
-                    ]}>
-                      {option.label}
-                    </Text>
-                    {role === option.value && (
-                      <Text style={styles.checkmark}>✓</Text>
-                    )}
-                  </TouchableOpacity>
-                ))}
-              </View>
+              <Text style={styles.buttonText}>
+                {isLoading ? 'Please wait...' : 'Sign Up'}
+              </Text>
             </TouchableOpacity>
-          </Modal>
-          
-          <TouchableOpacity
-            style={styles.button}
-            onPress={handleSignup}
-            disabled={isLoading}
-          >
-            <Text style={styles.buttonText}>
-              {isLoading ? 'Please wait...' : 'Sign Up'}
-            </Text>
-          </TouchableOpacity>
-          
-          <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-            <Text style={styles.resendText}>Already have an account? Login</Text>
-          </TouchableOpacity>
+            
+            <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+              <Text style={styles.loginText}>Already have an account? <Text style={styles.loginLink}>Login</Text></Text>
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+      
+      <Modal
+        transparent={true}
+        visible={showRoleModal}
+        animationType="slide"
+        onRequestClose={() => setShowRoleModal(false)}
+      >
+        <TouchableOpacity 
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowRoleModal(false)}
+        >
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Select Role</Text>
+            {roleOptions.map((option) => (
+              <TouchableOpacity
+                key={option.value}
+                style={[
+                  styles.optionItem,
+                  role === option.value && styles.selectedOption
+                ]}
+                onPress={() => {
+                  setRole(option.value);
+                  setShowRoleModal(false);
+                }}
+              >
+                <Text style={[
+                  styles.optionText,
+                  role === option.value && styles.selectedOptionText
+                ]}>
+                  {option.label}
+                </Text>
+                {role === option.value && (
+                  <Text style={styles.checkmark}>✓</Text>
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </TouchableOpacity>
+      </Modal>
+    </SafeAreaView>
   );
 };
 
@@ -218,61 +243,91 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fff',
   },
+  scrollContainer: {
+    flexGrow: 1,
+  },
   content: {
-    flex: 1,
-    padding: 20,
-    justifyContent: 'center',
-    paddingVertical: 40,
+    padding: 16,
+    paddingTop: 40,
+    paddingBottom: 30,
+    alignItems: 'center',
   },
   title: {
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: 'bold',
     color: '#FFC300',
-    textAlign: 'center',
+    marginBottom: 4,
   },
   subtitle: {
-    fontSize: 16,
+    fontSize: 14,
     color: '#555',
-    textAlign: 'center',
-    marginBottom: 40,
+    marginBottom: 30,
   },
   form: {
-    width: '100%',
+    width: '90%',
+    maxWidth: 340,
+  },
+  inputGroup: {
+    marginBottom: 14,
   },
   label: {
-    fontSize: 16,
-    marginBottom: 5,
+    fontSize: 14,
+    marginBottom: 3,
     color: '#333',
+    fontWeight: '500',
   },
   required: {
     color: 'red',
   },
   input: {
-    backgroundColor: '#f0f0f0',
-    borderRadius: 8,
-    padding: 15,
-    marginBottom: 20,
+    backgroundColor: '#f5f5f5',
+    borderRadius: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: '#e0e0e0',
+    fontSize: 14,
   },
   dropdownButton: {
-    backgroundColor: '#f0f0f0',
-    borderRadius: 8,
-    padding: 15,
-    marginBottom: 20,
+    backgroundColor: '#f5f5f5',
+    borderRadius: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: '#e0e0e0',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   dropdownButtonText: {
     color: '#333',
-    fontSize: 16,
+    fontSize: 14,
   },
   dropdownIcon: {
+    fontSize: 12,
+    color: '#555',
+  },
+  button: {
+    backgroundColor: '#FFC300',
+    borderRadius: 6,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 10,
+    marginBottom: 10,
+  },
+  buttonText: {
+    color: '#000',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  loginText: {
+    textAlign: 'center',
     fontSize: 14,
     color: '#555',
+  },
+  loginLink: {
+    color: '#FFC300',
+    fontWeight: 'bold',
   },
   modalOverlay: {
     flex: 1,
@@ -282,21 +337,21 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalContent: {
-    width: '100%',
+    width: '85%',
     backgroundColor: 'white',
-    borderRadius: 10,
-    padding: 15,
-    maxHeight: '70%',
+    borderRadius: 8,
+    padding: 12,
+    maxHeight: '60%',
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 'bold',
-    marginBottom: 15,
+    marginBottom: 12,
     textAlign: 'center',
     color: '#333',
   },
   optionItem: {
-    padding: 15,
+    padding: 12,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -307,7 +362,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF9E0',
   },
   optionText: {
-    fontSize: 16,
+    fontSize: 14,
     color: '#333',
   },
   selectedOptionText: {
@@ -317,25 +372,7 @@ const styles = StyleSheet.create({
   checkmark: {
     color: '#FFC300',
     fontWeight: 'bold',
-    fontSize: 18,
-  },
-  button: {
-    backgroundColor: '#FFC300',
-    borderRadius: 8,
-    padding: 15,
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  buttonText: {
-    color: '#000',
     fontSize: 16,
-    fontWeight: 'bold',
-  },
-  resendText: {
-    color: '#FFC300',
-    textAlign: 'center',
-    marginTop: 20,
-    fontWeight: 'bold',
   },
 });
 

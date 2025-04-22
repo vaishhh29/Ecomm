@@ -1,29 +1,42 @@
 // screens/AddCategory.js
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   View, 
   Text, 
   StyleSheet, 
   TouchableOpacity, 
   ScrollView, 
-  Switch, 
   TextInput, 
   Modal,
   Image,
-  Alert
+  Alert,
+  ActivityIndicator
 } from 'react-native';
 import Header from '../components/Header';
 import { useNavigation } from '@react-navigation/native';
 
+const BASE_URL = 'https://1291-106-200-11-198.ngrok-free.app/ecomapp';
+const DEFAULT_IMAGE = 'https://via.placeholder.com/150';
+
 const CategoryCard = ({ category, onPress, onToggleStatus }) => {
+  // Format the image URL correctly
+  const imageUrl = category.image 
+    ? (category.image.startsWith('/media') 
+        ? `https://1291-106-200-11-198.ngrok-free.app/${category.image}` 
+        : category.image)
+    : DEFAULT_IMAGE;
+
   return (
     <TouchableOpacity style={styles.categoryCard} onPress={() => onPress(category)}>
       <View style={styles.categoryInfo}>
         <Image 
-          source={{ uri: category.image || 'https://via.placeholder.com/50' }} 
+          source={{ uri: imageUrl }} 
           style={styles.categoryImage} 
+          defaultSource={require('../assets/Apple.png')} // Make sure to add this asset
         />
-        <Text style={styles.categoryName}>{category.name}</Text>
+        <View>
+          <Text style={styles.categoryName}>{category.name}</Text>
+        </View>
       </View>
       <TouchableOpacity 
         style={styles.categoryStatus}
@@ -34,10 +47,10 @@ const CategoryCard = ({ category, onPress, onToggleStatus }) => {
       >
         <View style={[
           styles.statusIndicator, 
-          { backgroundColor: category.isActive ? '#2e8b57' : '#d9534f' }
+          { backgroundColor: category.is_active ? '#2e8b57' : '#d9534f' }
         ]} />
         <Text style={styles.statusText}>
-          {category.isActive ? 'Active' : 'Inactive'}
+          {category.is_active ? 'Active' : 'Inactive'}
         </Text>
       </TouchableOpacity>
     </TouchableOpacity>
@@ -76,17 +89,10 @@ const AddCategoryModal = ({ visible, onClose, onSave }) => {
       return;
     }
 
-    if (!selectedImage && !imageUrl) {
-      Alert.alert("Error", "Please select or enter an image URL");
-      return;
-    }
-
     onSave({
-      id: Date.now().toString(),
       name: categoryName,
-      isActive,
-      image: selectedImage || imageUrl,
-      products: []
+      is_active: isActive,
+      image: selectedImage || imageUrl || null
     });
     
     resetForm();
@@ -255,76 +261,113 @@ const AddCategoryModal = ({ visible, onClose, onSave }) => {
 const AddCategory = ({ route }) => {
   const navigation = useNavigation();
   const [modalVisible, setModalVisible] = useState(false);
-  const [categories, setCategories] = useState([
-    {
-      id: '1',
-      name: 'Fruits & Vegetables',
-      isActive: true,
-      image: 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=500&auto=format',
-      products: [
-        { id: '101', name: 'Apples', isActive: true, price: 120, discountPrice: 99, image: 'https://images.unsplash.com/photo-1568702846914-96b305d2aaeb?w=500&auto=format' },
-        { id: '102', name: 'Bananas', isActive: true, price: 60, discountPrice: 55, image: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=500&auto=format' },
-        { id: '103', name: 'Tomatoes', isActive: false, price: 40, discountPrice: 35, image: 'https://images.unsplash.com/photo-1592924357229-a41f1e32e3db?w=500&auto=format' }
-      ]
-    },
-    {
-      id: '2',
-      name: 'Dairy & Breakfast',
-      isActive: true,
-      image: 'https://images.unsplash.com/photo-1495147466023-ac5c588e2e94?w=500&auto=format',
-      products: [
-        { id: '201', name: 'Milk', isActive: true, price: 60, discountPrice: 55, image: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?w=500&auto=format' },
-        { id: '202', name: 'Butter', isActive: true, price: 120, discountPrice: 110, image: 'https://images.unsplash.com/photo-1589985270826-4b7bb135bc9d?w=500&auto=format' }
-      ]
-    },
-    {
-      id: '3',
-      name: 'Snacks & Beverages',
-      isActive: false,
-      image: 'https://images.unsplash.com/photo-1621939514649-280e2ee25f60?w=500&auto=format',
-      products: [
-        { id: '301', name: 'Chips', isActive: false, price: 30, discountPrice: 25, image: 'https://images.unsplash.com/photo-1566478989037-eec170784d0b?w=500&auto=format' },
-        { id: '302', name: 'Soft Drinks', isActive: true, price: 50, discountPrice: 45, image: 'https://images.unsplash.com/photo-1527960471264-932f39eb5846?w=500&auto=format' }
-      ]
-    },
-    {
-      id: '4',
-      name: 'Bakery & Desserts',
-      isActive: true,
-      image: 'https://images.unsplash.com/photo-1483695028939-5bb13f8648b0?w=500&auto=format',
-      products: [
-        { id: '401', name: 'Bread', isActive: true, price: 40, discountPrice: 35, image: 'https://images.unsplash.com/photo-1549931319-a545dcf3bc73?w=500&auto=format' },
-        { id: '402', name: 'Cake', isActive: true, price: 300, discountPrice: 250, image: 'https://images.unsplash.com/photo-1535141192574-5d4897c12636?w=500&auto=format' }
-      ]
-    },
-    {
-      id: '5',
-      name: 'Packaged Foods',
-      isActive: true,
-      image: 'https://images.unsplash.com/photo-1566478989037-eec170784d0b?w=500&auto=format',
-      products: [
-        { id: '501', name: 'Rice 5kg', isActive: true, price: 250, discountPrice: 230, image: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=500&auto=format' },
-        { id: '502', name: 'Pasta', isActive: true, price: 80, discountPrice: 70, image: 'https://images.unsplash.com/photo-1551462147-37885acc36f1?w=500&auto=format' }
-      ]
-    }
-  ]);
+  const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const handleAddCategory = (newCategory) => {
-    setCategories([...categories, newCategory]);
+  useEffect(() => {
+    fetchCategories();
+  }, []);
+
+  const fetchCategories = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch(`${BASE_URL}/categories/`);
+      if (!response.ok) {
+        throw new Error(`HTTP error! Status: ${response.status}`);
+      }
+      const data = await response.json();
+      setCategories(data);
+      setError(null);
+    } catch (err) {
+      console.error('Error fetching categories:', err);
+      setError('Failed to load categories. Please try again later.');
+      Alert.alert('Error', 'Failed to load categories. Please try again later.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAddCategory = async (newCategory) => {
+    try {
+      // For now we'll just add it locally, but in a real app you'd POST to the API
+      // and use the returned data from the server
+      setCategories([...categories, { id: Date.now(), ...newCategory }]);
+      
+      // In real implementation:
+      // const response = await fetch(`${BASE_URL}/categories/`, {
+      //   method: 'POST',
+      //   headers: {
+      //     'Content-Type': 'application/json',
+      //   },
+      //   body: JSON.stringify(newCategory)
+      // });
+      // if (!response.ok) throw new Error('Failed to add category');
+      // const data = await response.json();
+      // setCategories([...categories, data]);
+    } catch (err) {
+      console.error('Error adding category:', err);
+      Alert.alert('Error', 'Failed to add category');
+    }
   };
 
   const handleCategorySelect = (category) => {
     // Navigate to product list screen with the selected category
-    navigation.navigate('ProductList', { category });
+    navigation.navigate('ProductList', { 
+      category: category,
+    });
   };
 
-  const handleToggleStatus = (categoryId) => {
-    setCategories(categories.map(category => 
-      category.id === categoryId 
-        ? { ...category, isActive: !category.isActive } 
-        : category
-    ));
+  const handleToggleStatus = async (categoryId) => {
+    try {
+      // Find the category to toggle
+      const categoryToUpdate = categories.find(cat => cat.id === categoryId);
+      if (!categoryToUpdate) return;
+
+      // Update locally first for UI responsiveness
+      setCategories(categories.map(category => 
+        category.id === categoryId 
+          ? { ...category, is_active: !category.is_active } 
+          : category
+      ));
+
+      // In real implementation:
+      // const response = await fetch(`${BASE_URL}/categories/${categoryId}/`, {
+      //   method: 'PATCH',
+      //   headers: {
+      //     'Content-Type': 'application/json',
+      //   },
+      //   body: JSON.stringify({ is_active: !categoryToUpdate.is_active })
+      // });
+      // if (!response.ok) throw new Error('Failed to update category status');
+    } catch (err) {
+      console.error('Error updating category:', err);
+      Alert.alert('Error', 'Failed to update category status');
+      
+      // Revert the local change if API call fails
+      fetchCategories();
+    }
   };
+
+  if (loading) {
+    return (
+      <View style={[styles.container, styles.centerContainer]}>
+        <ActivityIndicator size="large" color="#2e8b57" />
+        <Text style={styles.loadingText}>Loading categories...</Text>
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={[styles.container, styles.centerContainer]}>
+        <Text style={styles.errorText}>{error}</Text>
+        <TouchableOpacity style={styles.retryButton} onPress={fetchCategories}>
+          <Text style={styles.retryButtonText}>Retry</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -334,14 +377,20 @@ const AddCategory = ({ route }) => {
       />
       
       <ScrollView style={styles.content}>
-        {categories.map(category => (
-          <CategoryCard 
-            key={category.id} 
-            category={category} 
-            onPress={handleCategorySelect}
-            onToggleStatus={handleToggleStatus}
-          />
-        ))}
+        {categories.length === 0 ? (
+          <View style={styles.noDataContainer}>
+            <Text style={styles.noDataText}>No categories found</Text>
+          </View>
+        ) : (
+          categories.map(category => (
+            <CategoryCard 
+              key={category.id} 
+              category={category}
+              onPress={handleCategorySelect}
+              onToggleStatus={handleToggleStatus}
+            />
+          ))
+        )}
       </ScrollView>
       
       <TouchableOpacity 
@@ -366,9 +415,42 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f5f5f5',
   },
+  centerContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   content: {
     flex: 1,
     padding: 15,
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: '#666',
+  },
+  errorText: {
+    fontSize: 16,
+    color: '#d9534f',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  retryButton: {
+    backgroundColor: '#2e8b57',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 5,
+  },
+  retryButtonText: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+  noDataContainer: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  noDataText: {
+    fontSize: 16,
+    color: '#666',
   },
   categoryCard: {
     flexDirection: 'row',
@@ -430,6 +512,7 @@ const styles = StyleSheet.create({
   },
   emojiIcon: {
     fontSize: 18,
+    color: '#fff',
   },
   modalOverlay: {
     flex: 1,
