@@ -1,24 +1,25 @@
-// AddSubcategoryModal.js
+// components/AddSubcategoryModal.js
 import React, { useState } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  TouchableOpacity, 
-  ScrollView, 
-  Image,
+import {
+  View,
+  Text,
   Modal,
+  StyleSheet,
   TextInput,
+  TouchableOpacity,
+  ScrollView,
+  Switch,
+  Image,
   Alert
 } from 'react-native';
 
-const AddSubcategoryModal = ({ visible, onClose, onSave, category }) => {
-  const [subcategoryName, setSubcategoryName] = useState('');
+const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcategory }) => {
+  const [name, setName] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [image, setImage] = useState(null);
   const [imageUrl, setImageUrl] = useState('');
   const [imageModalVisible, setImageModalVisible] = useState(false);
-
+  
   // Sample image options for quick selection
   const imageOptions = [
     { id: 1, url: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=500&auto=format', label: 'Fruits' },
@@ -26,152 +27,187 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category }) => {
     { id: 3, url: 'https://images.unsplash.com/photo-1596289934128-4b4848fed681?w=500&auto=format', label: 'Leafy Greens' },
     { id: 4, url: 'https://images.unsplash.com/photo-1601045569976-ec31a398f3d8?w=500&auto=format', label: 'Berries' },
   ];
-
-  const resetForm = () => {
-    setSubcategoryName('');
+  
+  // Handle form submission
+  const handleSubmit = () => {
+    // Validate inputs
+    if (!name.trim()) {
+      Alert.alert('Required Field', 'Subcategory name is required');
+      return;
+    }
+    
+    if (!image && !imageUrl) {
+      Alert.alert('Required Field', 'Please select or enter an image URL');
+      return;
+    }
+    
+    // Create subcategory object
+    const newSubcategory = {
+      id: Date.now().toString(),
+      name: name.trim(),
+      isActive,
+      image: image || imageUrl,
+      products: [],
+      // Include parent subcategory id if provided
+      parentSubcategoryId: parentSubcategory ? parentSubcategory.id : null
+    };
+    
+    // Call onSave with new subcategory
+    onSave(newSubcategory);
+    
+    // Reset form and close modal
+    handleClose();
+  };
+  
+  // Handle modal close
+  const handleClose = () => {
+    // Reset state
+    setName('');
     setIsActive(true);
     setImage(null);
     setImageUrl('');
-  };
-
-  const handleSave = () => {
-    if (!subcategoryName.trim()) {
-      Alert.alert("Error", "Please enter a subcategory name");
-      return;
-    }
-
-    if (!image && !imageUrl) {
-      Alert.alert("Error", "Please select or enter an image URL");
-      return;
-    }
-
-    onSave({
-      id: Date.now().toString(),
-      name: subcategoryName,
-      isActive,
-      image: image || imageUrl,
-      products: []
-    });
     
-    resetForm();
+    // Call onClose prop
     onClose();
   };
-
-  const handleCancel = () => {
-    resetForm();
-    onClose();
-  };
-
+  
+  // Handle image selection from options
   const handleSelectImage = (selectedImage) => {
     setImage(selectedImage.url);
+    setImageUrl('');
     setImageModalVisible(false);
   };
-
+  
   return (
     <Modal
       visible={visible}
-      transparent={true}
       animationType="slide"
-      onRequestClose={handleCancel}
+      transparent={true}
+      onRequestClose={handleClose}
     >
-      <View style={styles.modalOverlay}>
+      <View style={styles.modalContainer}>
         <View style={styles.modalContent}>
-          <Text style={styles.modalTitle}>Add New Subcategory</Text>
+          <Text style={styles.modalTitle}>
+            Add {parentSubcategory ? 'Child ' : ''}Subcategory
+          </Text>
           
           {category ? (
             <>
-              <Text style={styles.categoryLabel}>
-                Adding to Category: <Text style={styles.categoryName}>{category.name}</Text>
-              </Text>
-            
-              {/* Image Preview */}
-              <View style={styles.imagePreviewContainer}>
-                {(image || imageUrl) ? (
-                  <Image 
-                    source={{ uri: image || imageUrl }} 
-                    style={styles.imagePreview}
-                    onError={() => {
-                      Alert.alert("Error", "Failed to load image from URL. Please try another URL.");
-                      setImage(null);
-                      setImageUrl('');
-                    }}
-                  />
-                ) : (
-                  <View style={styles.imagePlaceholder}>
-                    <Text style={styles.placeholderText}>📷</Text>
-                  </View>
-                )}
-              </View>
-              
-              {/* Image Selection Buttons */}
-              <View style={styles.imageButtons}>
-                <TouchableOpacity 
-                  style={styles.imageButton}
-                  onPress={() => setImageModalVisible(true)}
-                >
-                  <Text style={styles.imageButtonText}>Choose Image</Text>
-                </TouchableOpacity>
-                
-                <Text style={styles.orText}>OR</Text>
-                
-                <View style={styles.urlContainer}>
-                  <TextInput
-                    style={styles.urlInput}
-                    placeholder="Paste image URL"
-                    value={imageUrl}
-                    onChangeText={(text) => {
-                      setImageUrl(text);
-                      if (text) setImage(null);
-                    }}
-                  />
+              {parentSubcategory && (
+                <View style={styles.parentInfo}>
+                  <Text style={styles.parentInfoText}>
+                    Parent: <Text style={styles.parentName}>{parentSubcategory.name}</Text>
+                  </Text>
                 </View>
-              </View>
+              )}
               
-              <TextInput
-                style={styles.input}
-                placeholder="Subcategory Name"
-                value={subcategoryName}
-                onChangeText={setSubcategoryName}
-              />
+              {!parentSubcategory && (
+                <Text style={styles.categoryLabel}>
+                  Adding to Category: <Text style={styles.categoryName}>{category.name}</Text>
+                </Text>
+              )}
               
-              <View style={styles.switchContainer}>
-                <Text style={styles.switchLabel}>Status</Text>
-                <View style={styles.statusOptions}>
+              <ScrollView style={styles.formContainer}>
+                {/* Image Preview */}
+                <View style={styles.imagePreviewContainer}>
+                  {(image || imageUrl) ? (
+                    <Image 
+                      source={{ uri: image || imageUrl }} 
+                      style={styles.imagePreview}
+                      onError={() => {
+                        Alert.alert("Error", "Failed to load image. Please try another URL.");
+                        setImage(null);
+                        setImageUrl('');
+                      }}
+                    />
+                  ) : (
+                    <View style={styles.imagePlaceholder}>
+                      <Text style={styles.placeholderText}>📷</Text>
+                    </View>
+                  )}
+                </View>
+                
+                {/* Image Selection */}
+                <View style={styles.imageButtons}>
                   <TouchableOpacity 
-                    style={[
-                      styles.statusOption, 
-                      isActive && styles.selectedStatus
-                    ]}
-                    onPress={() => setIsActive(true)}
+                    style={styles.imageButton}
+                    onPress={() => setImageModalVisible(true)}
                   >
-                    <Text style={isActive ? styles.selectedStatusText : styles.statusOptionText}>
-                      Active
-                    </Text>
+                    <Text style={styles.imageButtonText}>Choose Image</Text>
                   </TouchableOpacity>
                   
-                  <TouchableOpacity 
-                    style={[
-                      styles.statusOption,
-                      !isActive && styles.selectedStatus
-                    ]}
-                    onPress={() => setIsActive(false)}
-                  >
-                    <Text style={!isActive ? styles.selectedStatusText : styles.statusOptionText}>
-                      Inactive
-                    </Text>
-                  </TouchableOpacity>
+                  <Text style={styles.orText}>OR</Text>
+                  
+                  <View style={styles.urlContainer}>
+                    <TextInput
+                      style={styles.urlInput}
+                      placeholder="Paste image URL"
+                      value={imageUrl}
+                      onChangeText={(text) => {
+                        setImageUrl(text);
+                        if (text) setImage(null);
+                      }}
+                    />
+                  </View>
                 </View>
-              </View>
+                
+                {/* Subcategory Name */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Name</Text>
+                  <TextInput
+                    style={styles.textInput}
+                    value={name}
+                    onChangeText={setName}
+                    placeholder="Enter subcategory name"
+                    placeholderTextColor="#999"
+                  />
+                </View>
+                
+                {/* Active Status */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Active Status</Text>
+                  <View style={styles.statusOptions}>
+                    <TouchableOpacity 
+                      style={[
+                        styles.statusOption, 
+                        isActive && styles.selectedStatus
+                      ]}
+                      onPress={() => setIsActive(true)}
+                    >
+                      <Text style={isActive ? styles.selectedStatusText : styles.statusOptionText}>
+                        Active
+                      </Text>
+                    </TouchableOpacity>
+                    
+                    <TouchableOpacity 
+                      style={[
+                        styles.statusOption,
+                        !isActive && styles.selectedStatus
+                      ]}
+                      onPress={() => setIsActive(false)}
+                    >
+                      <Text style={!isActive ? styles.selectedStatusText : styles.statusOptionText}>
+                        Inactive
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </ScrollView>
               
-              <View style={styles.modalButtons}>
-                <TouchableOpacity style={styles.modalButton} onPress={handleCancel}>
-                  <Text style={styles.buttonText}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  style={[styles.modalButton, styles.saveButton]} 
-                  onPress={handleSave}
+              {/* Action Buttons */}
+              <View style={styles.buttonContainer}>
+                <TouchableOpacity
+                  style={[styles.button, styles.cancelButton]}
+                  onPress={handleClose}
                 >
-                  <Text style={[styles.buttonText, styles.saveButtonText]}>Save</Text>
+                  <Text style={styles.cancelButtonText}>Cancel</Text>
+                </TouchableOpacity>
+                
+                <TouchableOpacity
+                  style={[styles.button, styles.saveButton]}
+                  onPress={handleSubmit}
+                >
+                  <Text style={styles.saveButtonText}>Save</Text>
                 </TouchableOpacity>
               </View>
             </>
@@ -196,7 +232,7 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category }) => {
         animationType="slide"
         onRequestClose={() => setImageModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <View style={styles.modalContainer}>
           <View style={[styles.modalContent, styles.imageModalContent]}>
             <Text style={styles.modalTitle}>Select Image</Text>
             
@@ -234,19 +270,19 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category }) => {
 };
 
 const styles = StyleSheet.create({
-  modalOverlay: {
+  modalContainer: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    padding: 20,
   },
   modalContent: {
-    width: '90%',
     backgroundColor: '#fff',
     borderRadius: 10,
-    padding: 20,
-    elevation: 5,
+    width: '100%',
     maxHeight: '80%',
+    padding: 20,
   },
   imageModalContent: {
     maxHeight: '70%',
@@ -257,6 +293,22 @@ const styles = StyleSheet.create({
     marginBottom: 15,
     textAlign: 'center',
   },
+  parentInfo: {
+    backgroundColor: '#f0f8ff',
+    padding: 10,
+    borderRadius: 5,
+    marginBottom: 15,
+    borderWidth: 1,
+    borderColor: '#d1e8ff',
+  },
+  parentInfoText: {
+    fontSize: 14,
+    color: '#555',
+  },
+  parentName: {
+    fontWeight: 'bold',
+    color: '#2e8b57',
+  },
   categoryLabel: {
     fontSize: 14,
     marginBottom: 15,
@@ -266,6 +318,9 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#333',
   },
+  formContainer: {
+    maxHeight: '70%',
+  },
   imagePreviewContainer: {
     alignItems: 'center',
     marginBottom: 15,
@@ -273,15 +328,19 @@ const styles = StyleSheet.create({
   imagePreview: {
     width: 100,
     height: 100,
-    borderRadius: 50,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#ddd',
   },
   imagePlaceholder: {
     width: 100,
     height: 100,
-    borderRadius: 50,
+    borderRadius: 10,
     backgroundColor: '#f0f0f0',
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#ddd',
   },
   placeholderText: {
     fontSize: 36,
@@ -292,7 +351,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   imageButton: {
-    backgroundColor: '#3498db',
+    backgroundColor: '#2e8b57',
     paddingVertical: 8,
     paddingHorizontal: 15,
     borderRadius: 5,
@@ -316,20 +375,22 @@ const styles = StyleSheet.create({
     padding: 10,
     width: '100%',
   },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 5,
-    padding: 10,
+  inputGroup: {
     marginBottom: 15,
   },
-  switchContainer: {
-    marginBottom: 20,
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 5,
+    color: '#444',
   },
-  switchLabel: {
+  textInput: {
+    backgroundColor: '#f5f5f5',
+    borderRadius: 5,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#ddd',
     fontSize: 16,
-    marginBottom: 8,
-    color: '#333',
   },
   statusOptions: {
     flexDirection: 'row',
@@ -353,28 +414,34 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: '500',
   },
-  modalButtons: {
+  buttonContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 10,
+    marginTop: 20,
   },
-  modalButton: {
+  button: {
     flex: 1,
-    paddingVertical: 12,
-    alignItems: 'center',
+    padding: 12,
     borderRadius: 5,
-    marginHorizontal: 5,
-    backgroundColor: '#f0f0f0',
+    alignItems: 'center',
+  },
+  cancelButton: {
+    backgroundColor: '#f5f5f5',
+    marginRight: 10,
+    borderWidth: 1,
+    borderColor: '#ddd',
   },
   saveButton: {
     backgroundColor: '#2e8b57',
+    marginLeft: 10,
   },
-  buttonText: {
+  cancelButtonText: {
+    color: '#555',
     fontWeight: '600',
-    color: '#333',
   },
   saveButtonText: {
     color: '#fff',
+    fontWeight: '600',
   },
   imageGrid: {
     maxHeight: 300,

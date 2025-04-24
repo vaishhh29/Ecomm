@@ -1,8 +1,15 @@
-import React, { createContext, useState, useContext } from 'react';
+import React, { createContext, useState, useContext, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage'; // For React Native
+// For web, use the commented import instead:
+// const AsyncStorage = window.localStorage; // For web
 
 const AuthContext = createContext();
 
 export const useAuth = () => useContext(AuthContext);
+
+// Storage keys
+const USER_STORAGE_KEY = 'user_data';
+const TOKENS_STORAGE_KEY = 'auth_tokens';
 
 // Static credentials for testing
 const STATIC_CREDENTIALS = {
@@ -32,8 +39,51 @@ const DUMMY_USER_DATA = {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true); // Start with loading true
   const [tokens, setTokens] = useState({ access: null, refresh: null });
+  
+  // Effect to load stored authentication data when the app starts
+  useEffect(() => {
+    const loadStoredAuth = async () => {
+      try {
+        // Load user data
+        const storedUserData = await AsyncStorage.getItem(USER_STORAGE_KEY);
+        const storedTokens = await AsyncStorage.getItem(TOKENS_STORAGE_KEY);
+        
+        if (storedUserData && storedTokens) {
+          setUser(JSON.parse(storedUserData));
+          setTokens(JSON.parse(storedTokens));
+          console.log('Auto-login successful');
+        }
+      } catch (error) {
+        console.error('Error loading stored auth:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    
+    loadStoredAuth();
+  }, []);
+  
+  // Helper function to store auth data
+  const storeAuthData = async (userData, tokenData) => {
+    try {
+      await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
+      await AsyncStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(tokenData));
+    } catch (error) {
+      console.error('Error storing auth data:', error);
+    }
+  };
+  
+  // Helper function to clear stored auth data
+  const clearStoredAuthData = async () => {
+    try {
+      await AsyncStorage.removeItem(USER_STORAGE_KEY);
+      await AsyncStorage.removeItem(TOKENS_STORAGE_KEY);
+    } catch (error) {
+      console.error('Error clearing auth data:', error);
+    }
+  };
   
   const login = async (mobileNumber, password) => {
     setIsLoading(true);
@@ -48,13 +98,19 @@ export const AuthProvider = ({ children }) => {
         
         // Set user with dummy data
         setUser(DUMMY_USER_DATA);
+        const dummyTokens = { access: DUMMY_USER_DATA.token, refresh: 'dummy-refresh-token' };
+        setTokens(dummyTokens);
+        
+        // Store authentication data for auto-login
+        await storeAuthData(DUMMY_USER_DATA, dummyTokens);
+        
         setIsLoading(false);
         return true;
       }
       
       // If static auth fails, try the actual API
       try {
-        const response = await fetch('https://1291-106-200-11-198.ngrok-free.app/ecomapp/login/', {
+        const response = await fetch('https://api.capture360.ai/ecomapp/login/', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -69,10 +125,11 @@ export const AuthProvider = ({ children }) => {
         
         if (response.ok) {
           // Store the tokens
-          setTokens({
+          const tokenData = {
             access: data.access,
             refresh: data.refresh
-          });
+          };
+          setTokens(tokenData);
           
           // Process user data from API response
           const userData = {
@@ -83,10 +140,14 @@ export const AuthProvider = ({ children }) => {
             // Store token for easy access
             token: data.access,
             // Add empty addresses array if not provided by API
-            addresses: []
+            addresses: data.user.addresses || []
           };
           
           setUser(userData);
+          
+          // Store authentication data for auto-login
+          await storeAuthData(userData, tokenData);
+          
           setIsLoading(false);
           return true;
         } else {
@@ -107,16 +168,25 @@ export const AuthProvider = ({ children }) => {
     }
   };
   
-  const logout = () => {
+  const logout = async () => {
+    // Clear stored auth data
+    await clearStoredAuthData();
+    
+    // Clear state
     setUser(null);
     setTokens({ access: null, refresh: null });
   };
   
-  const addAddress = (address) => {
-    setUser(prevUser => ({
-      ...prevUser,
-      addresses: [...(prevUser.addresses || []), address]
-    }));
+  const addAddress = async (address) => {
+    const updatedUser = {
+      ...user,
+      addresses: [...(user.addresses || []), address]
+    };
+    
+    setUser(updatedUser);
+    
+    // Update stored user data to include the new address
+    await storeAuthData(updatedUser, tokens);
   };
   
   // Function to refresh the token when needed
@@ -137,10 +207,16 @@ export const AuthProvider = ({ children }) => {
       const data = await response.json();
       
       if (response.ok) {
-        setTokens(prev => ({
-          ...prev,
+        const updatedTokens = {
+          ...tokens,
           access: data.access
-        }));
+        };
+        
+        setTokens(updatedTokens);
+        
+        // Update stored tokens
+        await AsyncStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(updatedTokens));
+        
         return true;
       } else {
         // If refresh token fails, logout the user

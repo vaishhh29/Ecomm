@@ -15,14 +15,14 @@ import {
 import Header from '../components/Header';
 import { useNavigation } from '@react-navigation/native';
 
-const BASE_URL = 'https://1291-106-200-11-198.ngrok-free.app/ecomapp';
+const BASE_URL = 'https://api.capture360.ai/ecomapp';
 const DEFAULT_IMAGE = 'https://via.placeholder.com/150';
 
 const CategoryCard = ({ category, onPress, onToggleStatus }) => {
   // Format the image URL correctly
   const imageUrl = category.image 
     ? (category.image.startsWith('/media') 
-        ? `https://1291-106-200-11-198.ngrok-free.app/${category.image}` 
+        ? `https://api.capture360.ai/${category.image}` 
         : category.image)
     : DEFAULT_IMAGE;
 
@@ -421,35 +421,36 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    padding: 15,
+    padding: 12, // Reduced from 15
   },
   loadingText: {
-    marginTop: 10,
-    fontSize: 16,
+    marginTop: 8, // Reduced from 10
+    fontSize: 14, // Reduced from 16
     color: '#666',
   },
   errorText: {
-    fontSize: 16,
+    fontSize: 14, // Reduced from 16
     color: '#d9534f',
     textAlign: 'center',
-    marginBottom: 20,
+    marginBottom: 16, // Reduced from 20
   },
   retryButton: {
     backgroundColor: '#2e8b57',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 5,
+    paddingVertical: 8, // Reduced from 10
+    paddingHorizontal: 16, // Reduced from 20
+    borderRadius: 4, // Reduced from 5
   },
   retryButtonText: {
     color: '#fff',
     fontWeight: '600',
+    fontSize: 13, // Added to reduce text size
   },
   noDataContainer: {
-    padding: 20,
+    padding: 16, // Reduced from 20
     alignItems: 'center',
   },
   noDataText: {
-    fontSize: 16,
+    fontSize: 14, // Reduced from 16
     color: '#666',
   },
   categoryCard: {
@@ -457,50 +458,51 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: '#fff',
-    borderRadius: 10,
-    padding: 15,
-    marginBottom: 15,
+    borderRadius: 8, // Reduced from 10
+    padding: 12, // Reduced from 15
+    marginBottom: 12, // Reduced from 15
     elevation: 2,
+    height: 64, // Added to make card height uniform and smaller
   },
   categoryInfo: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   categoryImage: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    marginRight: 15,
+    width: 32, // Reduced from 40
+    height: 32, // Reduced from 40
+    borderRadius: 16, // Reduced from 20
+    marginRight: 12, // Reduced from 15
   },
   categoryName: {
-    fontSize: 16,
+    fontSize: 14, // Reduced from 16
     fontWeight: '500',
   },
   categoryStatus: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 8,
-    borderRadius: 15,
+    padding: 6, // Reduced from 8
+    borderRadius: 12, // Reduced from 15
     backgroundColor: '#f5f5f5',
   },
   statusIndicator: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginRight: 8,
+    width: 10, // Reduced from 12
+    height: 10, // Reduced from 12
+    borderRadius: 5, // Reduced from 6
+    marginRight: 6, // Reduced from 8
   },
   statusText: {
-    fontSize: 14,
+    fontSize: 12, // Reduced from 14
     color: '#666',
   },
   addButton: {
     position: 'absolute',
-    bottom: 20,
-    right: 20,
+    bottom: 16, // Reduced from 20
+    right: 16, // Reduced from 20
     backgroundColor: '#2e8b57',
-    borderRadius: 30,
-    paddingVertical: 15,
-    paddingHorizontal: 20,
+    borderRadius: 24, // Reduced from 30
+    paddingVertical: 12, // Reduced from 15
+    paddingHorizontal: 16, // Reduced from 20
     flexDirection: 'row',
     alignItems: 'center',
     elevation: 5,
@@ -508,10 +510,11 @@ const styles = StyleSheet.create({
   addButtonText: {
     color: '#fff',
     fontWeight: '600',
-    marginLeft: 8,
+    marginLeft: 6, // Reduced from 8
+    fontSize: 14, // Added to reduce text size
   },
   emojiIcon: {
-    fontSize: 18,
+    fontSize: 16, // Reduced from 18
     color: '#fff',
   },
   modalOverlay: {
@@ -521,61 +524,63 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalContent: {
-    width: '90%',
+    width: '85%', // Reduced from 90%
     backgroundColor: '#fff',
-    borderRadius: 10,
-    padding: 20,
+    borderRadius: 8, // Reduced from 10
+    padding: 16, // Reduced from 20
     elevation: 5,
-    maxHeight: '80%',
+    maxHeight: '75%', // Reduced from 80%
   },
   imageModalContent: {
-    maxHeight: '70%',
+    maxHeight: '65%', // Reduced from 70%
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: 16, // Reduced from 18
     fontWeight: 'bold',
-    marginBottom: 15,
+    marginBottom: 12, // Reduced from 15
     textAlign: 'center',
   },
   imagePreviewContainer: {
     alignItems: 'center',
-    marginBottom: 15,
+    marginBottom: 12, // Reduced from 15
   },
   imagePreview: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
+    width: 80, // Reduced from 100
+    height: 80, // Reduced from 100
+    borderRadius: 40, // Reduced from 50
   },
   imagePlaceholder: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
+    width: 80, // Reduced from 100
+    height: 80, // Reduced from 100
+    borderRadius: 40, // Reduced from 50
     backgroundColor: '#f0f0f0',
     justifyContent: 'center',
     alignItems: 'center',
   },
   placeholderText: {
-    fontSize: 36,
+    fontSize: 28, // Reduced from 36
     color: '#aaa',
   },
   imageButtons: {
-    marginBottom: 15,
+    marginBottom: 12, // Reduced from 15
     alignItems: 'center',
   },
   imageButton: {
     backgroundColor: '#3498db',
-    paddingVertical: 8,
-    paddingHorizontal: 15,
-    borderRadius: 5,
-    marginBottom: 10,
+    paddingVertical: 6, // Reduced from 8
+    paddingHorizontal: 12, // Reduced from 15
+    borderRadius: 4, // Reduced from 5
+    marginBottom: 8, // Reduced from 10
   },
   imageButtonText: {
     color: '#fff',
     fontWeight: '500',
+    fontSize: 13, // Added to reduce text size
   },
   orText: {
-    marginVertical: 5,
+    marginVertical: 4, // Reduced from 5
     color: '#666',
+    fontSize: 12, // Added to reduce text size
   },
   urlContainer: {
     width: '100%',
@@ -583,35 +588,37 @@ const styles = StyleSheet.create({
   urlInput: {
     borderWidth: 1,
     borderColor: '#ddd',
-    borderRadius: 5,
-    padding: 10,
+    borderRadius: 4, // Reduced from 5
+    padding: 8, // Reduced from 10
     width: '100%',
+    fontSize: 13, // Added to reduce text size
   },
   input: {
     borderWidth: 1,
     borderColor: '#ddd',
-    borderRadius: 5,
-    padding: 10,
-    marginBottom: 15,
+    borderRadius: 4, // Reduced from 5
+    padding: 8, // Reduced from 10
+    marginBottom: 12, // Reduced from 15
+    fontSize: 13, // Added to reduce text size
   },
   switchContainer: {
-    marginBottom: 20,
+    marginBottom: 16, // Reduced from 20
   },
   switchLabel: {
-    fontSize: 16,
-    marginBottom: 8,
+    fontSize: 14, // Reduced from 16
+    marginBottom: 6, // Reduced from 8
     color: '#333',
   },
   statusOptions: {
     flexDirection: 'row',
     borderWidth: 1,
     borderColor: '#ddd',
-    borderRadius: 5,
+    borderRadius: 4, // Reduced from 5
     overflow: 'hidden',
   },
   statusOption: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: 8, // Reduced from 10
     alignItems: 'center',
   },
   selectedStatus: {
@@ -619,10 +626,12 @@ const styles = StyleSheet.create({
   },
   statusOptionText: {
     color: '#666',
+    fontSize: 13, // Added to reduce text size
   },
   selectedStatusText: {
     color: '#fff',
     fontWeight: '500',
+    fontSize: 13, // Added to reduce text size
   },
   modalButtons: {
     flexDirection: 'row',
@@ -630,10 +639,10 @@ const styles = StyleSheet.create({
   },
   modalButton: {
     flex: 1,
-    paddingVertical: 12,
+    paddingVertical: 10, // Reduced from 12
     alignItems: 'center',
-    borderRadius: 5,
-    marginHorizontal: 5,
+    borderRadius: 4, // Reduced from 5
+    marginHorizontal: 4, // Reduced from 5
     backgroundColor: '#f0f0f0',
   },
   saveButton: {
@@ -642,12 +651,13 @@ const styles = StyleSheet.create({
   buttonText: {
     fontWeight: '600',
     color: '#333',
+    fontSize: 13, // Added to reduce text size
   },
   saveButtonText: {
     color: '#fff',
   },
   imageGrid: {
-    maxHeight: 300,
+    maxHeight: 240, // Reduced from 300
   },
   imagesRow: {
     flexDirection: 'row',
@@ -656,29 +666,30 @@ const styles = StyleSheet.create({
   },
   imageOption: {
     width: '48%',
-    marginBottom: 15,
+    marginBottom: 12, // Reduced from 15
     alignItems: 'center',
   },
   optionImage: {
-    width: 100,
-    height: 100,
-    borderRadius: 10,
-    marginBottom: 5,
+    width: 80, // Reduced from 100
+    height: 80, // Reduced from 100
+    borderRadius: 8, // Reduced from 10
+    marginBottom: 4, // Reduced from 5
   },
   imageLabel: {
-    fontSize: 12,
+    fontSize: 11, // Reduced from 12
     textAlign: 'center',
   },
   closeButton: {
     backgroundColor: '#f0f0f0',
-    paddingVertical: 12,
+    paddingVertical: 10, // Reduced from 12
     alignItems: 'center',
-    borderRadius: 5,
-    marginTop: 10,
+    borderRadius: 4, // Reduced from 5
+    marginTop: 8, // Reduced from 10
   },
   closeButtonText: {
     fontWeight: '600',
     color: '#333',
+    fontSize: 13, // Added to reduce text size
   },
 });
 

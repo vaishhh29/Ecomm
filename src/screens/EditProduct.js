@@ -230,10 +230,10 @@ const EditProduct = ({ route }) => {
 
   return (
     <View style={styles.container}>
-      <Header 
-        title="Edit Product"
-        onMenuPress={() => navigation.goBack()}
-        backButton={true}
+      <Header title="Edit Product"
+      showBackButton={true}
+      onBackPress={() => navigation.goBack()}
+      onMenuPress={() => {}} // Empty function as fallback
       />
       
       <ScrollView style={styles.content}>

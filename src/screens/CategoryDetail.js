@@ -145,6 +145,9 @@ const CategoryDetail = ({ category, onProductSelect }) => {
       <Header 
         title="Category" 
         onMenuPress={() => navigation.openDrawer()} 
+        // showBackButton={true}
+        // onBackPress={() => navigation.goBack()}
+        // onMenuPress={() => {}}
       />
       
       <View style={styles.categoryInfo}>

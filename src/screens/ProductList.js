@@ -16,7 +16,8 @@ import ProductCard from '../components/ProductCard';
 import AddProductModal from '../components/AddProductModal';
 import AddSubcategoryModal from '../components/AddSubcategoryModal';
 
-const API_URL = 'https://1291-106-200-11-198.ngrok-free.app/ecomapp';
+// Fix API URL to be consistent throughout the code
+const API_URL = 'https://api.capture360.ai/ecomapp';
 
 const ProductList = ({ route }) => {
   const navigation = useNavigation();
@@ -25,16 +26,26 @@ const ProductList = ({ route }) => {
   
   const [addProductModalVisible, setAddProductModalVisible] = useState(false);
   const [addSubcategoryModalVisible, setAddSubcategoryModalVisible] = useState(false);
+  const [selectedParentSubcategory, setSelectedParentSubcategory] = useState(null);
   const [selectedSubcategory, setSelectedSubcategory] = useState(null);
   const [categories, setCategories] = useState([]);
-  const [subcategories, setSubcategories] = useState([]);
+  const [parentSubcategories, setParentSubcategories] = useState([]);
+  const [childSubcategories, setChildSubcategories] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [productsLoading, setProductsLoading] = useState(true);
-  const [subcategoriesLoading, setSubcategoriesLoading] = useState(true);
+  const [parentSubcategoriesLoading, setParentSubcategoriesLoading] = useState(true);
+  const [childSubcategoriesLoading, setChildSubcategoriesLoading] = useState(false);
+  const [productsLoading, setProductsLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [subcategoriesError, setSubcategoriesError] = useState(null);
+  const [parentSubcategoriesError, setParentSubcategoriesError] = useState(null);
+  const [childSubcategoriesError, setChildSubcategoriesError] = useState(null);
   const [productsError, setProductsError] = useState(null);
+  
+  // Debug logging for route params
+  useEffect(() => {
+    console.log("Route params received:", route.params);
+    console.log("Current category:", category);
+  }, [route.params, category]);
   
   // Fetch categories from the API
   useEffect(() => {
@@ -70,58 +81,105 @@ const ProductList = ({ route }) => {
     fetchCategories();
   }, []);
   
-  // Fetch subcategories from the API based on the selected category
+  // Fetch parent subcategories (parent_subcategory_id is null)
   useEffect(() => {
-    const fetchSubcategories = async () => {
+    const fetchParentSubcategories = async () => {
       if (!category || !category.id) return;
       
       try {
-        setSubcategoriesLoading(true);
-        // Fetch subcategories specific to the selected category
-        const response = await fetch(`${API_URL}/subcategories/?category_id=${category.id}`);
+        setParentSubcategoriesLoading(true);
+        // Fix API URL to be consistent
+        const response = await fetch(`${API_URL}/subcategories/?category_id=${category.id}&parent_subcategory_id=null`);
         
         if (!response.ok) {
           throw new Error(`HTTP error! Status: ${response.status}`);
         }
         
         const data = await response.json();
+        console.log(`Fetched parent subcategories for category ${category.id}:`, data);
         
         // Transform API data to match our app structure
         const transformedSubcategories = data.map(sub => ({
-          id: sub.id.toString(),  // Convert number to string to maintain consistency
+          id: sub.id.toString(),
           name: sub.name,
-          categoryId: sub.category_id.toString(), // Convert to string for consistency
+          categoryId: sub.category_id.toString(),
           isActive: sub.is_active,
-          image: sub.image
+          image: sub.image,
+          parentSubcategoryId: sub.parent_subcategory_id ? sub.parent_subcategory_id.toString() : null,
+          parentSubcategory: sub.parent_subcategory
         }));
         
-        setSubcategories(transformedSubcategories);
-        setSubcategoriesError(null);
+        setParentSubcategories(transformedSubcategories);
+        setParentSubcategoriesError(null);
       } catch (err) {
-        console.error('Error fetching subcategories:', err);
-        setSubcategoriesError('Failed to load subcategories. Please try again later.');
+        console.error('Error fetching parent subcategories:', err);
+        setParentSubcategoriesError('Failed to load parent subcategories. Please try again later.');
       } finally {
-        setSubcategoriesLoading(false);
+        setParentSubcategoriesLoading(false);
       }
     };
     
-    fetchSubcategories();
+    fetchParentSubcategories();
   }, [category]);
   
-  // Fetch products based on category and subcategory selection
+  // Fetch child subcategories when a parent subcategory is selected
+  useEffect(() => {
+    const fetchChildSubcategories = async () => {
+      if (!selectedParentSubcategory) {
+        setChildSubcategories([]);
+        return;
+      }
+      
+      try {
+        setChildSubcategoriesLoading(true);
+        // Fix API URL to be consistent
+        console.log(category.id)
+        const response = await fetch(`${API_URL}/subcategories/?category_id=${category.id}&parent_subcategory_id=${selectedParentSubcategory.id}`);
+        
+        if (!response.ok) {
+          throw new Error(`HTTP error! Status: ${response.status}`);
+        }
+        
+        const data = await response.json();
+        console.log(`Fetched child subcategories for parent ${selectedParentSubcategory.id}:`, data);
+        
+        // Transform API data to match our app structure
+        const transformedChildSubcategories = data.map(sub => ({
+          id: sub.id.toString(),
+          name: sub.name,
+          categoryId: sub.category_id.toString(),
+          isActive: sub.is_active,
+          image: sub.image,
+          parentSubcategoryId: sub.parent_subcategory_id ? sub.parent_subcategory_id.toString() : null,
+          parentSubcategory: sub.parent_subcategory
+        }));
+        
+        setChildSubcategories(transformedChildSubcategories);
+        setChildSubcategoriesError(null);
+      } catch (err) {
+        console.error('Error fetching child subcategories:', err);
+        setChildSubcategoriesError('Failed to load child subcategories. Please try again later.');
+      } finally {
+        setChildSubcategoriesLoading(false);
+      }
+    };
+    
+    fetchChildSubcategories();
+  }, [selectedParentSubcategory]);
+  
+  // Fetch products based on selected subcategory - FIXED VERSION
   useEffect(() => {
     const fetchProducts = async () => {
-      if (!category || !category.id) return;
+      if (!category || !category.id || !selectedSubcategory) {
+        setProducts([]);
+        return;
+      }
       
       try {
         setProductsLoading(true);
-        // URL for API request
-        let url = `${API_URL}/products/?category_id=${category.id}`;
-        
-        // Add subcategory filter if a subcategory is selected
-        if (selectedSubcategory) {
-          url += `&subcategory_id=${selectedSubcategory.id}`;
-        }
+        // Fix API URL to be consistent and ensure we're using the correct category ID
+        let url = `${API_URL}/products/?category_id=${category.id}&subcategory_id=${selectedSubcategory.id}`;
+        console.log("Fetching products with URL:", url);
         
         const response = await fetch(url);
         
@@ -130,17 +188,18 @@ const ProductList = ({ route }) => {
         }
         
         const data = await response.json();
+        console.log(`Fetched products for category ${category.id}, subcategory ${selectedSubcategory.id}:`, data);
         
-        // Transform API data to match our app structure
+        // Transform API data to match our app structure - Added null checks for each property
         const transformedProducts = data.map(prod => ({
-          id: prod.id.toString(),
-          name: prod.name,
-          categoryId: prod.category_id.toString(),
+          id: prod.id ? prod.id.toString() : "",
+          name: prod.name || "",
+          categoryId: prod.category_id ? prod.category_id.toString() : "",
           subcategoryId: prod.subcategory_id ? prod.subcategory_id.toString() : null,
-          isActive: prod.is_active,
-          price: prod.price,
-          discountPrice: prod.discount_price,
-          image: prod.image
+          isActive: Boolean(prod.is_active),
+          price: prod.price || 0,
+          discountPrice: prod.discount_price || 0,
+          image: prod.image || null
         }));
         
         setProducts(transformedProducts);
@@ -156,15 +215,127 @@ const ProductList = ({ route }) => {
     fetchProducts();
   }, [category, selectedSubcategory]);
   
-  // Check if there's a valid category from route params
+  // Handle parent subcategory selection
+  const handleParentSubcategorySelect = (subcategory) => {
+    console.log("Selected parent subcategory:", subcategory);
+    setSelectedParentSubcategory(subcategory === selectedParentSubcategory ? null : subcategory);
+    setSelectedSubcategory(null); // Clear child subcategory selection when parent changes
+    setChildSubcategories([]); // Clear child subcategories when parent changes
+  };
+  
+  // Handle child subcategory selection
+  const handleChildSubcategorySelect = (subcategory) => {
+    console.log("Selected child subcategory:", subcategory);
+    setSelectedSubcategory(subcategory === selectedSubcategory ? null : subcategory);
+  };
+  
+  // Function to go back to parent subcategory selection
+  const handleBackToParentSelection = () => {
+    setSelectedParentSubcategory(null);
+    setSelectedSubcategory(null);
+    setChildSubcategories([]);
+  };
+  
+  // Function to handle product selection
+  const handleProductSelect = (product) => {
+    Alert.alert("Product Selected", `You selected ${product.name}`);
+  };
+  
+  // Function to toggle product active status
+  const handleToggleProductStatus = async (productId) => {
+    try {
+      const productToUpdate = products.find(product => product.id === productId);
+      if (!productToUpdate) return;
+      
+      // Update locally for UI responsiveness
+      const updatedProducts = products.map(product => 
+        product.id === productId 
+          ? { ...product, isActive: !product.isActive } 
+          : product
+      );
+      setProducts(updatedProducts);
+      
+      // In real implementation, update on the server as well
+      // Add API call here to update product status on server
+    } catch (err) {
+      console.error('Error updating product:', err);
+      Alert.alert('Error', 'Failed to update product status');
+    }
+  };
+  
+  // Function to add a new product
+  const handleAddProduct = async (newProduct) => {
+    try {
+      const productId = `prod_${Date.now()}`;
+      
+      const productToAdd = {
+        ...newProduct,
+        id: productId,
+        categoryId: category.id,
+        subcategoryId: selectedSubcategory.id || null
+      };
+      
+      setProducts([...products, productToAdd]);
+      
+      // In real implementation, add to server
+      // Add API call here to add product to server
+    } catch (err) {
+      console.error('Error adding product:', err);
+      Alert.alert('Error', 'Failed to add product');
+    }
+  };
+  
+  // Function to add a new subcategory
+  const handleAddSubcategory = async (newSubcategory) => {
+    try {
+      const subcategoryId = `sub_${Date.now()}`;
+      
+      const subcategoryToAdd = {
+        ...newSubcategory,
+        id: subcategoryId,
+        categoryId: category.id,
+        parentSubcategoryId: selectedParentSubcategory ? selectedParentSubcategory.id : null
+      };
+      
+      if (selectedParentSubcategory) {
+        // Add to child subcategories
+        setChildSubcategories([...childSubcategories, subcategoryToAdd]);
+      } else {
+        // Add to parent subcategories
+        setParentSubcategories([...parentSubcategories, subcategoryToAdd]);
+      }
+      
+      // In real implementation, add to server
+      // Add API call here to add subcategory to server
+    } catch (err) {
+      console.error('Error adding subcategory:', err);
+      Alert.alert('Error', 'Failed to add subcategory');
+    }
+  };
+
+  // Default subcategory image fallback
+  const getSubcategoryImage = (subcategory) => {
+    if (!subcategory.image) return 'https://via.placeholder.com/60?text=' + encodeURIComponent(subcategory.name);
+    
+    if (subcategory.image.startsWith('/media')) {
+      // Fix API URL to be consistent
+      return `${API_URL}${subcategory.image}`;
+    }
+    
+    return subcategory.image;
+  };
+
   if (loading) {
     return (
       <View style={styles.container}>
         <Header 
           title="Loading..."
           onMenuPress={() => navigation.openDrawer()}
-          onBackPress={() => navigation.goBack()} 
+          onBackPress={() => navigation.goBack()}
+          showBackButton={true}
         />
+
+          
         <View style={styles.loaderContainer}>
           <ActivityIndicator size="large" color="#2e8b57" />
           <Text style={styles.loadingText}>Loading categories...</Text>
@@ -179,7 +350,8 @@ const ProductList = ({ route }) => {
         <Header 
           title="Error"
           onMenuPress={() => navigation.openDrawer()}
-          onBackPress={() => navigation.goBack()} 
+          onBackPress={() => navigation.goBack()}
+          showBackButton={true}
         />
         <View style={styles.emptyStateContainer}>
           <Text style={styles.errorText}>{error}</Text>
@@ -200,7 +372,8 @@ const ProductList = ({ route }) => {
         <Header 
           title="Error"
           onMenuPress={() => navigation.openDrawer()}
-          onBackPress={() => navigation.goBack()} 
+          onBackPress={() => navigation.goBack()}
+          showBackButton={true}
         />
         <View style={styles.emptyStateContainer}>
           <Text style={styles.errorText}>No category selected</Text>
@@ -214,280 +387,208 @@ const ProductList = ({ route }) => {
       </View>
     );
   }
-  
-  // Find the current category from the categories array with safety check
+
+  // Find the current category from categories array
   const currentCategory = categories.find(cat => cat.id === category.id) || category;
-  
-  // Get subcategories for the current category
-  const currentSubcategories = subcategories;
-  const hasSubcategories = currentSubcategories.length > 0;
-  
-  // Function to handle subcategory selection
-  const handleSubcategorySelect = (subcategory) => {
-    setSelectedSubcategory(subcategory);
-  };
-  
-  // Function to handle product selection
-  const handleProductSelect = (product) => {
-    Alert.alert("Product Selected", `You selected ${product.name}`);
-  };
-  
-  // Function to toggle product active status
-  const handleToggleProductStatus = async (productId) => {
-    try {
-      const productToUpdate = products.find(product => product.id === productId);
-      if (!productToUpdate) return;
-      
-      // Update locally first for UI responsiveness
-      const updatedProducts = products.map(product => 
-        product.id === productId 
-          ? { ...product, isActive: !product.isActive } 
-          : product
-      );
-      setProducts(updatedProducts);
-      
-      // In a real implementation, you would update on the server as well:
-      // const response = await fetch(`${API_URL}/products/${productId}/`, {
-      //   method: 'PATCH',
-      //   headers: {
-      //     'Content-Type': 'application/json',
-      //   },
-      //   body: JSON.stringify({ is_active: !productToUpdate.isActive })
-      // });
-      // if (!response.ok) throw new Error('Failed to update product status');
-    } catch (err) {
-      console.error('Error updating product:', err);
-      Alert.alert('Error', 'Failed to update product status');
-    }
-  };
-  
-  // Function to add a new product
-  const handleAddProduct = async (newProduct) => {
-    try {
-      // For demonstration, we're adding locally, but in a real app you'd POST to the API
-      const productId = `prod_${Date.now()}`;
-      
-      const productToAdd = {
-        ...newProduct,
-        id: productId,
-        categoryId: currentCategory.id,
-        subcategoryId: newProduct.subcategoryId || null
-      };
-      
-      setProducts([...products, productToAdd]);
-      
-      // In real implementation, you would add to the server:
-      // const response = await fetch(`${API_URL}/products/`, {
-      //   method: 'POST',
-      //   headers: {
-      //     'Content-Type': 'application/json',
-      //   },
-      //   body: JSON.stringify({
-      //     name: newProduct.name,
-      //     category_id: currentCategory.id,
-      //     subcategory_id: newProduct.subcategoryId || null,
-      //     is_active: newProduct.isActive,
-      //     price: newProduct.price,
-      //     discount_price: newProduct.discountPrice,
-      //     image: newProduct.image
-      //   })
-      // });
-      // if (!response.ok) throw new Error('Failed to add product');
-      // const data = await response.json();
-      // setProducts([...products, transformProductFromAPI(data)]);
-    } catch (err) {
-      console.error('Error adding product:', err);
-      Alert.alert('Error', 'Failed to add product');
-    }
-  };
-  
-  // Function to add a new subcategory
-  const handleAddSubcategory = async (newSubcategory) => {
-    try {
-      // For demonstration, we're adding locally, but in a real app you'd POST to the API
-      const subcategoryId = `sub_${Date.now()}`;
-      
-      const subcategoryToAdd = {
-        ...newSubcategory,
-        id: subcategoryId,
-        categoryId: currentCategory.id
-      };
-      
-      setSubcategories([...subcategories, subcategoryToAdd]);
-      
-      // In real implementation, you would add to the server:
-      // const response = await fetch(`${API_URL}/subcategories/`, {
-      //   method: 'POST',
-      //   headers: {
-      //     'Content-Type': 'application/json',
-      //   },
-      //   body: JSON.stringify({
-      //     name: newSubcategory.name,
-      //     category_id: currentCategory.id,
-      //     is_active: newSubcategory.isActive,
-      //     image: newSubcategory.image
-      //   })
-      // });
-      // if (!response.ok) throw new Error('Failed to add subcategory');
-      // const data = await response.json();
-      // setSubcategories([...subcategories, transformSubcategoryFromAPI(data)]);
-    } catch (err) {
-      console.error('Error adding subcategory:', err);
-      Alert.alert('Error', 'Failed to add subcategory');
-    }
-  };
 
-  // Function to clear subcategory selection
-  const clearSubcategorySelection = () => {
-    setSelectedSubcategory(null);
-  };
-
-  // Default subcategory image fallback
-  const getSubcategoryImage = (subcategory) => {
-    if (!subcategory.image) return 'https://via.placeholder.com/60?text=' + encodeURIComponent(subcategory.name);
-    
-    // Format the image URL correctly if it's a relative path from the server
-    if (subcategory.image.startsWith('/media')) {
-      return `https://1291-106-200-11-198.ngrok-free.app${subcategory.image}`;
-    }
-    
-    return subcategory.image;
-  };
+  // Determine if we're in a subcategory or not
+  const isInSubcategory = selectedParentSubcategory !== null;
 
   return (
     <View style={styles.container}>
       <Header 
         title={currentCategory.name}
         onMenuPress={() => navigation.openDrawer()}
-        onBackPress={() => navigation.goBack()} 
+        onBackPress={() => navigation.goBack()}
+        showBackButton={true} // Always show back button for better navigation
       />
       
-      {/* Show subcategories error if any */}
-      {subcategoriesError && (
-        <View style={styles.errorBanner}>
-          <Text style={styles.errorBannerText}>{subcategoriesError}</Text>
-        </View>
-      )}
-      
-      {/* Subcategories Loading State */}
-      {subcategoriesLoading ? (
-        <View style={styles.subcategoriesContainer}>
-          <Text style={styles.sectionTitle}>Subcategories</Text>
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="small" color="#2e8b57" />
-            <Text style={styles.smallLoadingText}>Loading subcategories...</Text>
-          </View>
-        </View>
-      ) : (
-        /* Subcategories Section - Only render if has subcategories */
-        hasSubcategories && (
-          <View style={styles.subcategoriesContainer}>
-            <Text style={styles.sectionTitle}>Subcategories</Text>
-            
-            <ScrollView 
-              horizontal 
-              showsHorizontalScrollIndicator={false}
-              style={styles.subcategoriesScroll}
-            >
-              {/* "All" option to show all products */}
+      {/* Main ScrollView to contain all content */}
+      <ScrollView style={styles.mainScroll}>
+        {/* Parent Subcategories Section - Only show when no parent is selected */}
+        {!selectedParentSubcategory && (
+          <View style={styles.subcategoriesSection}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Categories</Text>
               <TouchableOpacity 
-                style={[
-                  styles.subcategoryItem, 
-                  !selectedSubcategory && styles.selectedSubcategory
-                ]} 
-                onPress={clearSubcategorySelection}
+                style={styles.addButton}
+                onPress={() => {
+                  setSelectedParentSubcategory(null); // Adding at parent level
+                  setAddSubcategoryModalVisible(true);
+                }}
               >
-                <View style={styles.subcategoryImageContainer}>
-                  <Image 
-                    source={{ uri: currentCategory.image || 'https://via.placeholder.com/60?text=All' }} 
-                    style={styles.subcategoryImage} 
-                  />
-                </View>
-                <Text style={[
-                  styles.subcategoryName,
-                  !selectedSubcategory && styles.selectedSubcategoryName
-                ]}>All</Text>
+                <Text style={styles.addButtonText}>+ Add</Text>
               </TouchableOpacity>
-              
-              {currentSubcategories.map(subcategory => (
-                <TouchableOpacity 
-                  key={subcategory.id}
-                  style={[
-                    styles.subcategoryItem,
-                    selectedSubcategory?.id === subcategory.id && styles.selectedSubcategory
-                  ]} 
-                  onPress={() => handleSubcategorySelect(subcategory)}
-                >
-                  <View style={styles.subcategoryImageContainer}>
-                    <Image 
-                      source={{ uri: getSubcategoryImage(subcategory) }} 
-                      style={styles.subcategoryImage} 
-                    />
-                  </View>
-                  <Text style={[
-                    styles.subcategoryName,
-                    selectedSubcategory?.id === subcategory.id && styles.selectedSubcategoryName
-                  ]}>{subcategory.name}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            </View>
+            
+            {parentSubcategoriesLoading ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="small" color="#2e8b57" />
+                <Text style={styles.smallLoadingText}>Loading categories...</Text>
+              </View>
+            ) : parentSubcategoriesError ? (
+              <View style={styles.errorBanner}>
+                <Text style={styles.errorBannerText}>{parentSubcategoriesError}</Text>
+              </View>
+            ) : parentSubcategories.length === 0 ? (
+              <View style={styles.emptyStateContainer}>
+                <Text style={styles.emptyStateText}>No categories available for {currentCategory.name}</Text>
+              </View>
+            ) : (
+              <ScrollView 
+                horizontal 
+                showsHorizontalScrollIndicator={false}
+                style={styles.horizontalScroll}
+              >
+                {parentSubcategories.map(subcategory => (
+                  <TouchableOpacity 
+                    key={subcategory.id}
+                    style={styles.subcategoryItem} 
+                    onPress={() => handleParentSubcategorySelect(subcategory)}
+                  >
+                    <View style={styles.subcategoryImageContainer}>
+                      <Image 
+                        source={{ uri: getSubcategoryImage(subcategory) }} 
+                        style={styles.subcategoryImage} 
+                      />
+                    </View>
+                    <Text style={styles.subcategoryName}>{subcategory.name}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
           </View>
-        )
-      )}
-      
-      {/* Add Subcategory Button */}
-      <TouchableOpacity 
-        style={styles.addSubcategoryButton}
-        onPress={() => setAddSubcategoryModalVisible(true)}
-      >
-        <Text style={styles.addSubcategoryText}>+ Add Subcategory</Text>
-      </TouchableOpacity>
-      
-      {/* Products Section */}
-      <View style={styles.productsContainer}>
-        <Text style={styles.sectionTitle}>
-          {selectedSubcategory ? selectedSubcategory.name : 'All Products'}
-        </Text>
+        )}
         
-        {productsLoading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#2e8b57" />
-            <Text style={styles.loadingText}>Loading products...</Text>
+        {/* Child Subcategories Section - Only show when parent subcategory is selected */}
+        {selectedParentSubcategory && (
+          <View style={styles.subcategoriesSection}>
+            <View style={styles.sectionHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+
+                <Text style={styles.sectionTitle}>
+                  {selectedParentSubcategory.name}
+                </Text>
+              </View>
+              <TouchableOpacity 
+                style={styles.addButton}
+                onPress={() => setAddSubcategoryModalVisible(true)}
+              >
+                <Text style={styles.addButtonText}>+ Add</Text>
+              </TouchableOpacity>
+            </View>
+            
+            {childSubcategoriesLoading ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="small" color="#2e8b57" />
+                <Text style={styles.smallLoadingText}>Loading subcategories...</Text>
+              </View>
+            ) : childSubcategoriesError ? (
+              <View style={styles.errorBanner}>
+                <Text style={styles.errorBannerText}>{childSubcategoriesError}</Text>
+              </View>
+            ) : childSubcategories.length === 0 ? (
+              <View style={styles.emptyStateContainer}>
+                <Text style={styles.emptyStateText}>No subcategories available for {selectedParentSubcategory.name}</Text>
+              </View>
+            ) : (
+              <ScrollView 
+                horizontal 
+                showsHorizontalScrollIndicator={false}
+                style={styles.horizontalScroll}
+              >
+                {childSubcategories.map(subcategory => (
+                  <TouchableOpacity 
+                    key={subcategory.id}
+                    style={[
+                      styles.subcategoryItem, 
+                      selectedSubcategory?.id === subcategory.id && styles.selectedSubcategory
+                    ]} 
+                    onPress={() => handleChildSubcategorySelect(subcategory)}
+                  >
+                    <View style={styles.subcategoryImageContainer}>
+                      <Image 
+                        source={{ uri: getSubcategoryImage(subcategory) }} 
+                        style={styles.subcategoryImage} 
+                      />
+                    </View>
+                    <Text style={[
+                      styles.subcategoryName,
+                      selectedSubcategory?.id === subcategory.id && styles.selectedSubcategoryName
+                    ]}>{subcategory.name}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
           </View>
-        ) : (
-          <ScrollView style={styles.content}>
-            {productsError ? (
+        )}
+        
+        {/* Products Section - Only show when a child subcategory is selected */}
+        {selectedSubcategory && (
+          <View style={styles.productsSection}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>
+                {selectedSubcategory.name} - Products
+              </Text>
+              <TouchableOpacity 
+                style={styles.addButton}
+                onPress={() => setAddProductModalVisible(true)}
+              >
+                <Text style={styles.addButtonText}>+ Add</Text>
+              </TouchableOpacity>
+            </View>
+            
+            {productsLoading ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color="#2e8b57" />
+                <Text style={styles.loadingText}>Loading products...</Text>
+              </View>
+            ) : productsError ? (
               <View style={styles.errorContainer}>
                 <Text style={styles.errorText}>{productsError}</Text>
               </View>
+            ) : products.length === 0 ? (
+              <View style={styles.emptyStateContainer}>
+                <Text style={styles.emptyStateText}>No products available for {selectedSubcategory.name}</Text>
+              </View>
             ) : (
-              products.length > 0 ? (
-                products.map(product => (
+              <View style={styles.productListContainer}>
+                {products.map(product => (
                   <ProductCard 
                     key={product.id} 
                     product={product} 
                     onPress={handleProductSelect}
                     onToggleStatus={handleToggleProductStatus}
                   />
-                ))
-              ) : (
-                <View style={styles.emptyStateContainer}>
-                  <Text style={styles.emptyStateText}>No products available</Text>
-                </View>
-              )
+                ))}
+              </View>
             )}
-          </ScrollView>
+          </View>
         )}
-      </View>
+        
+        {/* Empty State Instruction Messages */}
+        {!selectedParentSubcategory && parentSubcategories.length > 0 && (
+          <View style={styles.instructionContainer}>
+            <Text style={styles.instructionText}>Please select a category to continue</Text>
+          </View>
+        )}
+        
+        {selectedParentSubcategory && !selectedSubcategory && childSubcategories.length > 0 && (
+          <View style={styles.instructionContainer}>
+            <Text style={styles.instructionText}>Please select a subcategory to view products</Text>
+          </View>
+        )}
+      </ScrollView>
       
-      {/* Add Product Button */}
-      <TouchableOpacity 
-        style={styles.addButton} 
-        onPress={() => setAddProductModalVisible(true)}
-      >
-        <Text style={styles.emojiIcon}>➕</Text>
-        <Text style={styles.addButtonText}>Add Product</Text>
-      </TouchableOpacity>
+      {/* Add Product Floating Button - Only show when viewing products */}
+      {selectedSubcategory && (
+        <TouchableOpacity 
+          style={styles.floatingAddButton} 
+          onPress={() => setAddProductModalVisible(true)}
+        >
+          <Text style={styles.floatingAddButtonText}>+</Text>
+        </TouchableOpacity>
+      )}
       
       {/* Add Product Modal */}
       <AddProductModal 
@@ -496,7 +597,7 @@ const ProductList = ({ route }) => {
         onSave={handleAddProduct}
         categories={categories}
         defaultCategory={currentCategory}
-        subcategories={currentSubcategories}
+        subcategories={childSubcategories}
         selectedSubcategory={selectedSubcategory}
       />
       
@@ -506,6 +607,7 @@ const ProductList = ({ route }) => {
         onClose={() => setAddSubcategoryModalVisible(false)}
         onSave={handleAddSubcategory}
         category={currentCategory}
+        parentSubcategory={selectedParentSubcategory}
       />
     </View>
   );
@@ -516,34 +618,74 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f5f5f5',
   },
-  content: {
+  mainScroll: {
     flex: 1,
-    padding: 15,
   },
-  subcategoriesContainer: {
+  subcategoriesSection: {
     backgroundColor: '#fff',
     paddingVertical: 15,
-    paddingHorizontal: 5,
-    marginBottom: 5,
+    marginBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+  },
+  productsSection: {
+    flex: 1,
+    backgroundColor: '#fff',
+    paddingVertical: 15,
+    paddingHorizontal: 15,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 15,
+    marginBottom: 10,
   },
   sectionTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    marginBottom: 10,
-    paddingHorizontal: 15,
+    color: '#333',
   },
-  subcategoriesScroll: {
+  backIconButton: {
+    marginRight: 10,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#f0f0f0',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  backIconText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  addButton: {
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    backgroundColor: '#f0f0f0',
+    borderRadius: 15,
+  },
+  addButtonText: {
+    fontSize: 12,
+    color: '#2e8b57',
+    fontWeight: '500',
+  },
+  horizontalScroll: {
     flexDirection: 'row',
+    paddingHorizontal: 10,
   },
   subcategoryItem: {
     alignItems: 'center',
-    marginRight: 15,
-    marginLeft: 5,
+    marginHorizontal: 8,
     width: 80,
+    paddingVertical: 5,
   },
   selectedSubcategory: {
-    borderBottomWidth: 2,
-    borderBottomColor: '#2e8b57',
+    backgroundColor: '#f0fff0',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#2e8b57',
   },
   subcategoryImageContainer: {
     width: 60,
@@ -569,85 +711,49 @@ const styles = StyleSheet.create({
     color: '#2e8b57',
     fontWeight: 'bold',
   },
-  productsContainer: {
-    flex: 1,
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingTop: 15,
+  productListContainer: {
+    paddingBottom: 20,
   },
   emptyStateContainer: {
-    padding: 20,
+    padding: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyStateText: {
-    fontSize: 16,
+    fontSize: 14,
     color: '#999',
+    textAlign: 'center',
   },
   errorText: {
     fontSize: 16,
     color: '#d9534f',
-    marginBottom: 20,
+    textAlign: 'center',
   },
   errorContainer: {
     padding: 20,
     alignItems: 'center',
   },
-  addButton: {
-    position: 'absolute',
-    bottom: 20,
-    right: 20,
-    backgroundColor: '#2e8b57',
-    borderRadius: 30,
-    paddingVertical: 15,
-    paddingHorizontal: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    elevation: 5,
-  },
-  addButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-    marginLeft: 8,
-  },
-  backButton: {
-    backgroundColor: '#3498db',
-    borderRadius: 5,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-  },
-  backButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  emojiIcon: {
-    fontSize: 18,
-    color: '#fff',
-  },
-  addSubcategoryButton: {
-    backgroundColor: '#f5f5f5',
-    borderRadius: 20,
-    paddingVertical: 8,
-    paddingHorizontal: 15,
-    marginHorizontal: 15,
-    marginBottom: 10,
-    alignSelf: 'flex-start',
+  errorBanner: {
+    padding: 10,
+    backgroundColor: '#ffecec',
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: '#f5c6cb',
+    marginHorizontal: 15,
+    borderRadius: 5,
   },
-  addSubcategoryText: {
-    color: '#555',
+  errorBannerText: {
+    color: '#721c24',
     fontSize: 14,
-    fontWeight: '500',
+    textAlign: 'center',
   },
   loaderContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    padding: 30,
   },
   loadingContainer: {
-    padding: 20,
+    padding: 15,
     alignItems: 'center',
   },
   loadingText: {
@@ -660,17 +766,47 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#777',
   },
-  errorBanner: {
-    padding: 10,
-    backgroundColor: '#ffecec',
-    borderWidth: 1,
-    borderColor: '#f5c6cb',
-    marginBottom: 5,
+  backButton: {
+    backgroundColor: '#3498db',
+    borderRadius: 5,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
   },
-  errorBannerText: {
-    color: '#721c24',
+  backButtonText: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+  instructionContainer: {
+    padding: 20,
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    marginVertical: 10,
+    borderRadius: 5,
+    marginHorizontal: 15,
+    borderWidth: 1,
+    borderColor: '#eee',
+  },
+  instructionText: {
     fontSize: 14,
-    textAlign: 'center',
+    color: '#666',
+    textAlign: 'center'
+  },
+  floatingAddButton: {
+    position: 'absolute',
+    bottom: 20,
+    right: 20,
+    backgroundColor: '#2e8b57',
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 5,
+  },
+  floatingAddButtonText: {
+    color: '#fff',
+    fontSize: 24,
+    fontWeight: 'bold',
   }
 });
 

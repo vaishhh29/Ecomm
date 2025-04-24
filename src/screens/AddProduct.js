@@ -709,7 +709,12 @@ const AddProduct = () => {
 
   return (
     <View style={styles.container}>
-      <Header title="Manage Products" onMenuPress={() => navigation.openDrawer()} />
+      <Header title="Manage Products" 
+      onMenuPress={() => navigation.openDrawer()}
+      // showBackButton={true}
+      // onBackPress={() => navigation.goBack()}
+      // onMenuPress={() => {}} 
+      />
       
       <FlatList
         data={products}
