@@ -11,51 +11,35 @@ import {
   Image,
   Modal,
   Alert,
-  FlatList
+  ActivityIndicator
 } from 'react-native';
 
-const AddProductModal = ({ visible, onClose, onSave, categories }) => {
+// Fix API URL to be consistent throughout the code
+const API_URL = 'https://api.capture360.ai/ecomapp';
+
+const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory }) => {
   const [productName, setProductName] = useState('');
   const [originalPrice, setOriginalPrice] = useState('');
   const [discountPrice, setDiscountPrice] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('');
+  const [category, setCategory] = useState(defaultCategory?.id || '');
+  const [parentSubcategory, setParentSubcategory] = useState('');
   const [subcategory, setSubcategory] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [image, setImage] = useState(null);
   const [imageUrl, setImageUrl] = useState('');
   const [imageModalVisible, setImageModalVisible] = useState(false);
   const [categoryModalVisible, setCategoryModalVisible] = useState(false);
+  const [parentSubcategoryModalVisible, setParentSubcategoryModalVisible] = useState(false);
   const [subcategoryModalVisible, setSubcategoryModalVisible] = useState(false);
 
-  // Sample subcategory data
-  const subcategories = {
-    'cat1': [
-      { id: 'subcat1_1', name: 'Fresh Fruits', image: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=500&auto=format' },
-      { id: 'subcat1_2', name: 'Imported Fruits', image: 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=500&auto=format' },
-      { id: 'subcat1_3', name: 'Seasonal Fruits', image: 'https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?w=500&auto=format' }
-    ],
-    'cat2': [
-      { id: 'subcat2_1', name: 'Green Vegetables', image: 'https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=500&auto=format' },
-      { id: 'subcat2_2', name: 'Root Vegetables', image: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=500&auto=format' },
-      { id: 'subcat2_3', name: 'Exotic Vegetables', image: 'https://images.unsplash.com/photo-1597362925123-77861d3fbac7?w=500&auto=format' }
-    ],
-    'cat3': [
-      { id: 'subcat3_1', name: 'Full Cream Milk', image: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?w=500&auto=format' },
-      { id: 'subcat3_2', name: 'Cheese', image: 'https://images.unsplash.com/photo-1486297678162-eb2a19b0a32d?w=500&auto=format' },
-      { id: 'subcat3_3', name: 'Yogurt', image: 'https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=500&auto=format' }
-    ],
-    'cat4': [
-      { id: 'subcat4_1', name: 'Whole Wheat', image: 'https://images.unsplash.com/photo-1549931319-a545dcf3bc73?w=500&auto=format' },
-      { id: 'subcat4_2', name: 'Multigrain', image: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=500&auto=format' },
-      { id: 'subcat4_3', name: 'Gluten Free', image: 'https://images.unsplash.com/photo-1589367920969-ab8e050bbb04?w=500&auto=format' }
-    ]
-  };
-
-  // Reset subcategory when category changes
-  useEffect(() => {
-    setSubcategory('');
-  }, [category]);
+  // States for API data
+  const [parentSubcategories, setParentSubcategories] = useState([]);
+  const [childSubcategories, setChildSubcategories] = useState([]);
+  const [loadingParentSubcategories, setLoadingParentSubcategories] = useState(false);
+  const [loadingChildSubcategories, setLoadingChildSubcategories] = useState(false);
+  const [parentSubcategoriesError, setParentSubcategoriesError] = useState(null);
+  const [childSubcategoriesError, setChildSubcategoriesError] = useState(null);
 
   // Sample image options for quick selection
   const imageOptions = [
@@ -69,16 +53,129 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
     { id: 8, url: 'https://images.unsplash.com/photo-1549931319-a545dcf3bc73?w=500&auto=format', label: 'Bread' }
   ];
 
+  // Reset form when modal is closed or opened
+  useEffect(() => {
+    if (visible) {
+      // If default category is provided, use it
+      if (defaultCategory) {
+        setCategory(defaultCategory.id);
+        // Fetch parent subcategories for the default category
+        fetchParentSubcategories(defaultCategory.id);
+      }
+    }
+  }, [visible, defaultCategory]);
+
+  // Fetch parent subcategories when category changes
+  useEffect(() => {
+    if (category) {
+      fetchParentSubcategories(category);
+    } else {
+      setParentSubcategories([]);
+    }
+    // Reset subcategory selections when category changes
+    setParentSubcategory('');
+    setSubcategory('');
+    setChildSubcategories([]);
+  }, [category]);
+
+  // Fetch child subcategories when parent subcategory changes
+  useEffect(() => {
+    if (category && parentSubcategory) {
+      fetchChildSubcategories(category, parentSubcategory);
+    } else {
+      setChildSubcategories([]);
+    }
+    // Reset child subcategory selection when parent changes
+    setSubcategory('');
+  }, [parentSubcategory]);
+
+  // Fetch parent subcategories from API
+  const fetchParentSubcategories = async (categoryId) => {
+    if (!categoryId) return;
+    
+    try {
+      setLoadingParentSubcategories(true);
+      setParentSubcategoriesError(null);
+      
+      // Fetch parent subcategories (parent_subcategory_id is null)
+      const response = await fetch(`${API_URL}/subcategories/?category_id=${categoryId}&parent_subcategory_id=null`);
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! Status: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      console.log(`Fetched parent subcategories for category ${categoryId}:`, data);
+      
+      // Transform API data to match our app structure
+      const transformedSubcategories = data.map(sub => ({
+        id: sub.id.toString(),
+        name: sub.name,
+        categoryId: sub.category_id.toString(),
+        isActive: sub.is_active,
+        image: sub.image,
+        parentSubcategoryId: sub.parent_subcategory_id ? sub.parent_subcategory_id.toString() : null
+      }));
+      
+      setParentSubcategories(transformedSubcategories);
+    } catch (err) {
+      console.error('Error fetching parent subcategories:', err);
+      setParentSubcategoriesError('Failed to load categories');
+    } finally {
+      setLoadingParentSubcategories(false);
+    }
+  };
+
+  // Fetch child subcategories from API
+  const fetchChildSubcategories = async (categoryId, parentSubcategoryId) => {
+    if (!categoryId || !parentSubcategoryId) return;
+    
+    try {
+      setLoadingChildSubcategories(true);
+      setChildSubcategoriesError(null);
+      
+      // Fetch child subcategories
+      const response = await fetch(`${API_URL}/subcategories/?category_id=${categoryId}&parent_subcategory_id=${parentSubcategoryId}`);
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! Status: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      console.log(`Fetched child subcategories for parent ${parentSubcategoryId}:`, data);
+      
+      // Transform API data to match our app structure
+      const transformedChildSubcategories = data.map(sub => ({
+        id: sub.id.toString(),
+        name: sub.name,
+        categoryId: sub.category_id.toString(),
+        isActive: sub.is_active,
+        image: sub.image,
+        parentSubcategoryId: sub.parent_subcategory_id ? sub.parent_subcategory_id.toString() : null
+      }));
+      
+      setChildSubcategories(transformedChildSubcategories);
+    } catch (err) {
+      console.error('Error fetching child subcategories:', err);
+      setChildSubcategoriesError('Failed to load subcategories');
+    } finally {
+      setLoadingChildSubcategories(false);
+    }
+  };
+
   const resetForm = () => {
     setProductName('');
     setOriginalPrice('');
     setDiscountPrice('');
     setDescription('');
-    setCategory('');
+    setCategory(defaultCategory?.id || '');
+    setParentSubcategory('');
     setSubcategory('');
     setIsActive(true);
     setImage(null);
     setImageUrl('');
+    setParentSubcategories([]);
+    setChildSubcategories([]);
   };
 
   const handleSave = () => {
@@ -103,6 +200,13 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
       return;
     }
 
+    // For subcategory validation, we can make parent subcategory required
+    // but child subcategory optional
+    if (!parentSubcategory) {
+      Alert.alert("Error", "Please select a category group");
+      return;
+    }
+
     onSave({
       id: Date.now().toString(),
       name: productName,
@@ -110,6 +214,7 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
       discountPrice: discountPrice ? parseFloat(discountPrice) : parseFloat(originalPrice),
       description,
       categoryId: category,
+      parentSubcategoryId: parentSubcategory,
       subcategoryId: subcategory || null,
       isActive,
       image: image || imageUrl
@@ -134,14 +239,46 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
     setCategoryModalVisible(false);
   };
 
+  const handleParentSubcategorySelect = (selectedSubcategory) => {
+    setParentSubcategory(selectedSubcategory.id);
+    setParentSubcategoryModalVisible(false);
+  };
+
   const handleSubcategorySelect = (selectedSubcategory) => {
     setSubcategory(selectedSubcategory.id);
     setSubcategoryModalVisible(false);
   };
 
-  // Get available subcategories for selected category
-  const getAvailableSubcategories = () => {
-    return category && subcategories[category] ? subcategories[category] : [];
+  // Helper function to get the name of selected category
+  const getSelectedCategoryName = () => {
+    if (!category) return "Select Category";
+    const selectedCategory = categories.find(c => c.id === category);
+    return selectedCategory ? selectedCategory.name : "Select Category";
+  };
+
+  // Helper function to get the name of selected parent subcategory
+  const getSelectedParentSubcategoryName = () => {
+    if (!parentSubcategory) return "Select Category Group";
+    const selected = parentSubcategories.find(s => s.id === parentSubcategory);
+    return selected ? selected.name : "Select Category Group";
+  };
+
+  // Helper function to get the name of selected child subcategory
+  const getSelectedSubcategoryName = () => {
+    if (!subcategory) return "Select Subcategory (Optional)";
+    const selected = childSubcategories.find(s => s.id === subcategory);
+    return selected ? selected.name : "Select Subcategory";
+  };
+
+  // Helper to get image URL with fallback
+  const getImageUrl = (item) => {
+    if (!item || !item.image) return 'https://via.placeholder.com/40';
+    
+    if (item.image.startsWith('/media')) {
+      return `${API_URL}${item.image}`;
+    }
+    
+    return item.image;
   };
 
   return (
@@ -212,28 +349,61 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
               onPress={() => setCategoryModalVisible(true)}
             >
               <Text style={styles.selectorLabel}>
-                {category 
-                  ? categories.find(c => c.id === category)?.name
-                  : "Select Category"
-                }
+                {getSelectedCategoryName()}
               </Text>
               <Text style={styles.dropdownEmoji}>🔽</Text>
             </TouchableOpacity>
             
-            {/* Subcategory Selection - Only visible when category is selected */}
             {category && (
-              <TouchableOpacity 
-                style={styles.categorySelector}
-                onPress={() => setSubcategoryModalVisible(true)}
-              >
-                <Text style={styles.selectorLabel}>
-                  {subcategory 
-                    ? getAvailableSubcategories().find(sc => sc.id === subcategory)?.name
-                    : "Select Subcategory (Optional)"
-                  }
-                </Text>
-                <Text style={styles.dropdownEmoji}>🔽</Text>
-              </TouchableOpacity>
+              <>
+                {/* Parent Subcategory Selection */}
+                <TouchableOpacity 
+                  style={styles.categorySelector}
+                  onPress={() => setParentSubcategoryModalVisible(true)}
+                >
+                  <Text style={styles.selectorLabel}>
+                    {getSelectedParentSubcategoryName()}
+                  </Text>
+                  <Text style={styles.dropdownEmoji}>🔽</Text>
+                </TouchableOpacity>
+                
+                {loadingParentSubcategories && (
+                  <View style={styles.loadingIndicator}>
+                    <ActivityIndicator size="small" color="#2e8b57" />
+                    <Text style={styles.loadingText}>Loading categories...</Text>
+                  </View>
+                )}
+                
+                {parentSubcategoriesError && (
+                  <Text style={styles.errorText}>{parentSubcategoriesError}</Text>
+                )}
+              </>
+            )}
+            
+            {/* Child Subcategory Selection - Only visible when parent subcategory is selected */}
+            {category && parentSubcategory && (
+              <>
+                <TouchableOpacity 
+                  style={styles.categorySelector}
+                  onPress={() => setSubcategoryModalVisible(true)}
+                >
+                  <Text style={styles.selectorLabel}>
+                    {getSelectedSubcategoryName()}
+                  </Text>
+                  <Text style={styles.dropdownEmoji}>🔽</Text>
+                </TouchableOpacity>
+                
+                {loadingChildSubcategories && (
+                  <View style={styles.loadingIndicator}>
+                    <ActivityIndicator size="small" color="#2e8b57" />
+                    <Text style={styles.loadingText}>Loading subcategories...</Text>
+                  </View>
+                )}
+                
+                {childSubcategoriesError && (
+                  <Text style={styles.errorText}>{childSubcategoriesError}</Text>
+                )}
+              </>
             )}
             
             {/* Price Fields */}
@@ -379,7 +549,7 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
                 >
                   <View style={styles.categoryItemContent}>
                     <Image 
-                      source={{ uri: cat.image || 'https://via.placeholder.com/40' }} 
+                      source={{ uri: getImageUrl(cat) }} 
                       style={styles.categoryItemImage} 
                     />
                     <Text 
@@ -408,7 +578,70 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
         </View>
       </Modal>
 
-      {/* Subcategory Selection Modal */}
+      {/* Parent Subcategory Selection Modal */}
+      <Modal
+        visible={parentSubcategoryModalVisible}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setParentSubcategoryModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, styles.categoryModalContent]}>
+            <Text style={styles.modalTitle}>Select Category Group</Text>
+            
+            {loadingParentSubcategories ? (
+              <View style={styles.modalLoadingContainer}>
+                <ActivityIndicator size="large" color="#2e8b57" />
+                <Text style={styles.modalLoadingText}>Loading categories...</Text>
+              </View>
+            ) : parentSubcategories.length === 0 ? (
+              <View style={styles.emptyStateContainer}>
+                <Text style={styles.emptyStateText}>No categories available</Text>
+              </View>
+            ) : (
+              <ScrollView style={styles.categoryList}>
+                {parentSubcategories.map(subcat => (
+                  <TouchableOpacity
+                    key={subcat.id}
+                    style={[
+                      styles.categoryItem,
+                      parentSubcategory === subcat.id && styles.selectedCategory
+                    ]}
+                    onPress={() => handleParentSubcategorySelect(subcat)}
+                  >
+                    <View style={styles.categoryItemContent}>
+                      <Image 
+                        source={{ uri: getImageUrl(subcat) }} 
+                        style={styles.categoryItemImage} 
+                      />
+                      <Text 
+                        style={[
+                          styles.categoryText,
+                          parentSubcategory === subcat.id && styles.selectedCategoryText
+                        ]}
+                      >
+                        {subcat.name}
+                      </Text>
+                    </View>
+                    {parentSubcategory === subcat.id && (
+                      <Text style={styles.checkmark}>✓</Text>
+                    )}
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
+            
+            <TouchableOpacity 
+              style={styles.closeButton}
+              onPress={() => setParentSubcategoryModalVisible(false)}
+            >
+              <Text style={styles.closeButtonText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Child Subcategory Selection Modal */}
       <Modal
         visible={subcategoryModalVisible}
         transparent={true}
@@ -419,36 +652,47 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
           <View style={[styles.modalContent, styles.categoryModalContent]}>
             <Text style={styles.modalTitle}>Select Subcategory</Text>
             
-            <ScrollView style={styles.categoryList}>
-              {getAvailableSubcategories().map(subcat => (
-                <TouchableOpacity
-                  key={subcat.id}
-                  style={[
-                    styles.categoryItem,
-                    subcategory === subcat.id && styles.selectedCategory
-                  ]}
-                  onPress={() => handleSubcategorySelect(subcat)}
-                >
-                  <View style={styles.categoryItemContent}>
-                    <Image 
-                      source={{ uri: subcat.image || 'https://via.placeholder.com/40' }} 
-                      style={styles.categoryItemImage} 
-                    />
-                    <Text 
-                      style={[
-                        styles.categoryText,
-                        subcategory === subcat.id && styles.selectedCategoryText
-                      ]}
-                    >
-                      {subcat.name}
-                    </Text>
-                  </View>
-                  {subcategory === subcat.id && (
-                    <Text style={styles.checkmark}>✓</Text>
-                  )}
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            {loadingChildSubcategories ? (
+              <View style={styles.modalLoadingContainer}>
+                <ActivityIndicator size="large" color="#2e8b57" />
+                <Text style={styles.modalLoadingText}>Loading subcategories...</Text>
+              </View>
+            ) : childSubcategories.length === 0 ? (
+              <View style={styles.emptyStateContainer}>
+                <Text style={styles.emptyStateText}>No subcategories available</Text>
+              </View>
+            ) : (
+              <ScrollView style={styles.categoryList}>
+                {childSubcategories.map(subcat => (
+                  <TouchableOpacity
+                    key={subcat.id}
+                    style={[
+                      styles.categoryItem,
+                      subcategory === subcat.id && styles.selectedCategory
+                    ]}
+                    onPress={() => handleSubcategorySelect(subcat)}
+                  >
+                    <View style={styles.categoryItemContent}>
+                      <Image 
+                        source={{ uri: getImageUrl(subcat) }} 
+                        style={styles.categoryItemImage} 
+                      />
+                      <Text 
+                        style={[
+                          styles.categoryText,
+                          subcategory === subcat.id && styles.selectedCategoryText
+                        ]}
+                      >
+                        {subcat.name}
+                      </Text>
+                    </View>
+                    {subcategory === subcat.id && (
+                      <Text style={styles.checkmark}>✓</Text>
+                    )}
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
             
             <TouchableOpacity 
               style={styles.closeButton}

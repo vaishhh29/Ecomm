@@ -10,6 +10,7 @@ import {
   Alert
 } from 'react-native';
 import Header from '../components/Header';
+import AddVariationModal from '../models/AddVariationModal';
 import { useNavigation } from '@react-navigation/native';
 
 // API URL constant
@@ -24,6 +25,10 @@ const ProductVariant = ({ route }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [loadingProductDetails, setLoadingProductDetails] = useState(false);
+  
+  // Modal state
+  const [modalVisible, setModalVisible] = useState(false);
+  const [selectedVariation, setSelectedVariation] = useState(null);
 
   useEffect(() => {
     // Fetch full product details first
@@ -92,19 +97,31 @@ const ProductVariant = ({ route }) => {
     }
   }, [initialProduct]);
 
-  // Handle variation selection
+  // Handle variation selection - now opens edit modal
   const handleVariationSelect = (variation) => {
-    Alert.alert(
-      "Variation Selected", 
-      `You selected ${variation.value} (${variation.variation_type})`
-    );
-    // Could navigate to a variation detail page or perform another action
+    setSelectedVariation(variation);
+    setModalVisible(true);
   };
 
   // Handle add variation
   const handleAddVariation = () => {
-    Alert.alert("Add Variation", "Add variation functionality to be implemented");
-    // Navigate to add variation form or show modal
+    setSelectedVariation(null); // Ensure we're in "add" mode, not "edit"
+    setModalVisible(true);
+  };
+
+  // Handle successful save/update in modal
+  const handleModalSuccess = (updatedVariation) => {
+    if (selectedVariation) {
+      // Update existing variation in list
+      setVariations(prevVariations => 
+        prevVariations.map(item => 
+          item.id === updatedVariation.id ? updatedVariation : item
+        )
+      );
+    } else {
+      // Add new variation to list
+      setVariations(prevVariations => [...prevVariations, updatedVariation]);
+    }
   };
 
   if (!initialProduct) {
@@ -273,6 +290,16 @@ const ProductVariant = ({ route }) => {
       >
         <Text style={styles.floatingAddButtonText}>+</Text>
       </TouchableOpacity>
+      
+      {/* Add/Edit Variation Modal */}
+      <AddVariationModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        productId={product.id}
+        productName={product.name}
+        existingVariation={selectedVariation}
+        onSuccess={handleModalSuccess}
+      />
     </View>
   );
 };

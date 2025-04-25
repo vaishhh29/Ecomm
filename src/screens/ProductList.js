@@ -13,8 +13,8 @@ import {
 import Header from '../components/Header';
 import { useNavigation } from '@react-navigation/native';
 import ProductCard from '../components/ProductCard';
-import AddProductModal from '../components/AddProductModal';
-import AddSubcategoryModal from '../components/AddSubcategoryModal';
+import AddProductModal from '../models/AddProductModal';
+import AddSubcategoryModal from '../models/AddSubcategoryModal';
 
 // Fix API URL to be consistent throughout the code
 const API_URL = 'https://api.capture360.ai/ecomapp';

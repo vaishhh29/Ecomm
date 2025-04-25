@@ -8,10 +8,13 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
-  Switch,
   Image,
-  Alert
+  Alert,
+  ActivityIndicator
 } from 'react-native';
+
+// Fix API URL to be consistent throughout the code
+const API_URL = 'https://api.capture360.ai/ecomapp';
 
 const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcategory }) => {
   const [name, setName] = useState('');
@@ -19,6 +22,7 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcate
   const [image, setImage] = useState(null);
   const [imageUrl, setImageUrl] = useState('');
   const [imageModalVisible, setImageModalVisible] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   
   // Sample image options for quick selection
   const imageOptions = [
@@ -27,6 +31,68 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcate
     { id: 3, url: 'https://images.unsplash.com/photo-1596289934128-4b4848fed681?w=500&auto=format', label: 'Leafy Greens' },
     { id: 4, url: 'https://images.unsplash.com/photo-1601045569976-ec31a398f3d8?w=500&auto=format', label: 'Berries' },
   ];
+  
+  // Submit data to API
+  const submitToApi = async (subcategoryData) => {
+    try {
+      setIsSubmitting(true);
+      
+      // For API request, transform the data to match what the server expects
+      const apiData = {
+        name: subcategoryData.name,
+        is_active: subcategoryData.isActive,
+        category_id: parseInt(subcategoryData.categoryId),
+        parent_subcategory_id: subcategoryData.parentSubcategoryId ? parseInt(subcategoryData.parentSubcategoryId) : null,
+        image: subcategoryData.image // Note: You may need to handle image upload differently depending on your API
+      };
+      
+      console.log('Submitting subcategory data to API:', apiData);
+      
+      const response = await fetch(`${API_URL}/subcategories/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          // Add your authentication headers if needed
+          // 'Authorization': 'Bearer your-token-here'
+        },
+        body: JSON.stringify(apiData)
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || `Server responded with status ${response.status}`);
+      }
+      
+      const responseData = await response.json();
+      console.log('API response:', responseData);
+      
+      // Transform the response data to match your app's structure for consistency
+      const transformedSubcategory = {
+        id: responseData.id.toString(),
+        name: responseData.name,
+        isActive: responseData.is_active,
+        image: responseData.image,
+        categoryId: responseData.category_id.toString(),
+        parentSubcategoryId: responseData.parent_subcategory_id ? responseData.parent_subcategory_id.toString() : null,
+        parentSubcategory: responseData.parent_subcategory
+      };
+      
+      // Pass the newly created subcategory to the parent component
+      onSave(transformedSubcategory);
+      
+      // Show success message
+      Alert.alert('Success', 'Subcategory added successfully');
+      
+      // Reset form and close modal
+      handleClose();
+      
+    } catch (error) {
+      console.error('Error submitting subcategory:', error);
+      Alert.alert('Error', error.message || 'Failed to add subcategory. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
   
   // Handle form submission
   const handleSubmit = () => {
@@ -41,22 +107,18 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcate
       return;
     }
     
-    // Create subcategory object
+    // Create subcategory object with data structure matching API expectations
     const newSubcategory = {
-      id: Date.now().toString(),
       name: name.trim(),
       isActive,
       image: image || imageUrl,
-      products: [],
+      categoryId: category.id,
       // Include parent subcategory id if provided
       parentSubcategoryId: parentSubcategory ? parentSubcategory.id : null
     };
     
-    // Call onSave with new subcategory
-    onSave(newSubcategory);
-    
-    // Reset form and close modal
-    handleClose();
+    // Submit to API
+    submitToApi(newSubcategory);
   };
   
   // Handle modal close
@@ -132,6 +194,7 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcate
                   <TouchableOpacity 
                     style={styles.imageButton}
                     onPress={() => setImageModalVisible(true)}
+                    disabled={isSubmitting}
                   >
                     <Text style={styles.imageButtonText}>Choose Image</Text>
                   </TouchableOpacity>
@@ -147,6 +210,7 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcate
                         setImageUrl(text);
                         if (text) setImage(null);
                       }}
+                      editable={!isSubmitting}
                     />
                   </View>
                 </View>
@@ -160,6 +224,7 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcate
                     onChangeText={setName}
                     placeholder="Enter subcategory name"
                     placeholderTextColor="#999"
+                    editable={!isSubmitting}
                   />
                 </View>
                 
@@ -173,6 +238,7 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcate
                         isActive && styles.selectedStatus
                       ]}
                       onPress={() => setIsActive(true)}
+                      disabled={isSubmitting}
                     >
                       <Text style={isActive ? styles.selectedStatusText : styles.statusOptionText}>
                         Active
@@ -185,6 +251,7 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcate
                         !isActive && styles.selectedStatus
                       ]}
                       onPress={() => setIsActive(false)}
+                      disabled={isSubmitting}
                     >
                       <Text style={!isActive ? styles.selectedStatusText : styles.statusOptionText}>
                         Inactive
@@ -199,6 +266,7 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcate
                 <TouchableOpacity
                   style={[styles.button, styles.cancelButton]}
                   onPress={handleClose}
+                  disabled={isSubmitting}
                 >
                   <Text style={styles.cancelButtonText}>Cancel</Text>
                 </TouchableOpacity>
@@ -206,8 +274,13 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcate
                 <TouchableOpacity
                   style={[styles.button, styles.saveButton]}
                   onPress={handleSubmit}
+                  disabled={isSubmitting}
                 >
-                  <Text style={styles.saveButtonText}>Save</Text>
+                  {isSubmitting ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <Text style={styles.saveButtonText}>Save</Text>
+                  )}
                 </TouchableOpacity>
               </View>
             </>

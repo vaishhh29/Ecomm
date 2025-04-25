@@ -57,12 +57,14 @@ const CategoryCard = ({ category, onPress, onToggleStatus }) => {
   );
 };
 
+// Updated AddCategoryModal to work with the provided API data structure
 const AddCategoryModal = ({ visible, onClose, onSave }) => {
   const [categoryName, setCategoryName] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [imageUrl, setImageUrl] = useState('');
   const [imageModalVisible, setImageModalVisible] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sample image options for quick selection
   const imageOptions = [
@@ -73,7 +75,7 @@ const AddCategoryModal = ({ visible, onClose, onSave }) => {
     { id: 5, url: 'https://images.unsplash.com/photo-1626897573530-335b992d1678?w=500&auto=format', label: 'Packaged Foods' },
     { id: 6, url: 'https://images.unsplash.com/photo-1580913428735-bd3c269d6a82?w=500&auto=format', label: 'Beverages' },
     { id: 7, url: 'https://images.unsplash.com/photo-1553787499-6f9133242780?w=500&auto=format', label: 'Meat & Seafood' },
-    { id: 8, url: 'https://images.unsplash.com/photo-1554114867-3e4ffcba7762?w=500&auto=format', label: 'Healthcare' }
+    { id: 8, url: 'https://images.unsplash.com/photo-1554114867-3e4ffcba7762?w=500&auto=format', label: 'Baby & Kids' }
   ];
 
   const resetForm = () => {
@@ -83,20 +85,33 @@ const AddCategoryModal = ({ visible, onClose, onSave }) => {
     setSelectedImage(null);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!categoryName.trim()) {
       Alert.alert("Error", "Please enter a category name");
       return;
     }
 
-    onSave({
-      name: categoryName,
-      is_active: isActive,
-      image: selectedImage || imageUrl || null
-    });
+    setIsSubmitting(true);
     
-    resetForm();
-    onClose();
+    try {
+      // Prepare the data according to the API structure
+      const categoryData = {
+        name: categoryName,
+        is_active: isActive,
+        image: selectedImage || imageUrl || null
+      };
+      
+      // Call the onSave function which will handle the API request
+      await onSave(categoryData);
+      
+      resetForm();
+      onClose();
+    } catch (error) {
+      Alert.alert("Error", "Failed to save category. Please try again.");
+      console.error("Error saving category:", error);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleCancel = () => {
@@ -201,14 +216,23 @@ const AddCategoryModal = ({ visible, onClose, onSave }) => {
           </View>
           
           <View style={styles.modalButtons}>
-            <TouchableOpacity style={styles.modalButton} onPress={handleCancel}>
+            <TouchableOpacity 
+              style={styles.modalButton} 
+              onPress={handleCancel}
+              disabled={isSubmitting}
+            >
               <Text style={styles.buttonText}>Cancel</Text>
             </TouchableOpacity>
             <TouchableOpacity 
               style={[styles.modalButton, styles.saveButton]} 
               onPress={handleSave}
+              disabled={isSubmitting}
             >
-              <Text style={[styles.buttonText, styles.saveButtonText]}>Save</Text>
+              {isSubmitting ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : (
+                <Text style={[styles.buttonText, styles.saveButtonText]}>Save</Text>
+              )}
             </TouchableOpacity>
           </View>
         </View>
@@ -290,24 +314,42 @@ const AddCategory = ({ route }) => {
 
   const handleAddCategory = async (newCategory) => {
     try {
-      // For now we'll just add it locally, but in a real app you'd POST to the API
-      // and use the returned data from the server
-      setCategories([...categories, { id: Date.now(), ...newCategory }]);
+      setLoading(true); // Show loading state
       
-      // In real implementation:
-      // const response = await fetch(`${BASE_URL}/categories/`, {
-      //   method: 'POST',
-      //   headers: {
-      //     'Content-Type': 'application/json',
-      //   },
-      //   body: JSON.stringify(newCategory)
-      // });
-      // if (!response.ok) throw new Error('Failed to add category');
-      // const data = await response.json();
-      // setCategories([...categories, data]);
+      // Create category data object in the format the API expects
+      const categoryData = {
+        name: newCategory.name,
+        image: newCategory.image,
+        is_active: newCategory.is_active
+      };
+      
+      // Make API request to add the category
+      const response = await fetch(`${BASE_URL}/categories/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(categoryData)
+      });
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! Status: ${response.status}`);
+      }
+      
+      // Get the response data which should include the ID assigned by the server
+      const data = await response.json();
+      
+      // Update the local state with the new category data from the server
+      setCategories([...categories, data]);
+      
+      // Show success message
+      Alert.alert('Success', 'Category added successfully');
+      
     } catch (err) {
       console.error('Error adding category:', err);
-      Alert.alert('Error', 'Failed to add category');
+      Alert.alert('Error', 'Failed to add category. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 

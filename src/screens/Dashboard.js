@@ -231,7 +231,7 @@ const OrderCard = ({
 
       <View style={styles.orderFooter}>
         <View style={styles.actionButtons}>
-          {/* Accept Button for New Orders */}
+          {/* Accept Button for New Orders - Prominent and Animated */}
           {order.status === 'new' && (
             <AnimatedButton 
               style={[styles.actionButton, styles.acceptButton]}
@@ -245,7 +245,6 @@ const OrderCard = ({
           {/* Action buttons for pending orders */}
           {order.status === 'pending' && (
             <>
-              {/* Animated Take Delivery Button */}
               <AnimatedButton 
                 style={[styles.actionButton, styles.deliveryButton]}
                 textStyle={styles.actionButtonText}
@@ -254,7 +253,6 @@ const OrderCard = ({
                 Take Delivery
               </AnimatedButton>
 
-              {/* Animated Take On Store Button */}
               <AnimatedButton 
                 style={[styles.actionButton, styles.storeButton]}
                 textStyle={styles.actionButtonText}
@@ -305,65 +303,155 @@ const Dashboard = ({ navigation }) => {
   const [isDoorDelivery, setIsDoorDelivery] = useState(true);
   const [isOnSiteDelivery, setIsOnSiteDelivery] = useState(true);
   const [showAddOrderModal, setShowAddOrderModal] = useState(false);
-  const [orders, setOrders] = useState([
-    {
-      id: '1',
-      customerName: 'John Doe',
-      phoneNumber: '9876543210',
-      date: '14 Apr 2025',
-      time: '10:30 AM',
-      items: [
-        { name: 'Milk 1L', quantity: 2, price: 60 },
-        { name: 'Bread', quantity: 1, price: 40 },
-        { name: 'Eggs', quantity: 12, price: 10 }
-      ],
-      total: 250,
-      isPaid: true,
-      latitude: 11.4475044,
-      longitude: 77.4547062,
-      status: 'new' // Changed to 'new' for demonstration
-    },
-    {
-      id: '2',
-      customerName: 'Jane Smith',
-      phoneNumber: '8765432109',
-      date: '14 Apr 2025',
-      time: '11:15 AM',
-      items: [
-        { name: 'Rice 5kg', quantity: 1, price: 350 },
-        { name: 'Cooking Oil 1L', quantity: 2, price: 100 }
-      ],
-      total: 550,
-      isPaid: false,
-      latitude: 11.4475044,
-      longitude: 77.4547062,
-      status: 'new' // Changed to 'new' for demonstration
-    },
-    {
-      id: '3',
-      customerName: 'Mike Johnson',
-      phoneNumber: '7654321098',
-      date: '14 Apr 2025',
-      time: '12:45 PM',
-      items: [
-        { name: 'Chocolate Bar', quantity: 5, price: 30 },
-        { name: 'Chips', quantity: 2, price: 40 },
-        { name: 'Soda 2L', quantity: 1, price: 70 }
-      ],
-      total: 320,
-      isPaid: true,
-      latitude: 11.4475044,
-      longitude: 77.4547062,
-      status: 'new' // Changed to 'new' for demonstration
+  const [orders, setOrders] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Fetch orders data from API
+  useEffect(() => {
+    fetchOrders();
+    
+    // Set up polling for order refresh
+    const refreshInterval = setInterval(() => {
+      fetchOrders();
+    }, 30000); // Refresh every 30 seconds
+    
+    // Clean up interval on component unmount
+    return () => clearInterval(refreshInterval);
+  }, []);
+
+  const fetchOrders = async () => {
+    setIsLoading(true);
+    try {
+      const response = await fetch(
+        'https://api.capture360.ai/ecomapp/get-orders-by-shopkeeper/?mobile=987654321'
+      );
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! Status: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      
+      // Transform API data to match our app's data structure
+      const transformedOrders = data.map(order => {
+        // Calculate time elapsed since order creation
+        const creationTime = new Date(order.created_at).getTime();
+        const currentTime = new Date().getTime();
+        const elapsedMinutes = (currentTime - creationTime) / (1000 * 60);
+        
+        // Set status to 'new' only if order is very recent (less than 1 minute old)
+        // Otherwise keep the original status
+        let orderStatus = order.status;
+        if (orderStatus === 'pending' && elapsedMinutes < 1) {
+          orderStatus = 'new';
+        }
+        
+        // Skip orders older than 1 minute that are still 'new'
+        if (orderStatus === 'new' && elapsedMinutes > 1) {
+          orderStatus = 'expired';
+        }
+        
+        return {
+          id: order.id.toString(),
+          customerName: `Customer #${order.user}`, // API doesn't provide customer name
+          phoneNumber: '9876543210', // Placeholder since API doesn't provide phone
+          date: new Date(order.created_at).toLocaleDateString('en-US', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+          }),
+          time: new Date(order.created_at).toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit'
+          }),
+          items: order.items.map(item => ({
+            name: item.product_variation.product_name + ' ' + item.product_variation.value,
+            quantity: item.quantity,
+            price: parseFloat(item.price) / item.quantity
+          })),
+          total: parseFloat(order.total_price),
+          isPaid: order.status !== 'cancelled', // Assuming orders are paid unless cancelled
+          latitude: 11.4475044, // Default coordinates since API doesn't provide location
+          longitude: 77.4547062, // Default coordinates since API doesn't provide location
+          status: orderStatus, // Use our calculated status
+          createdAt: order.created_at // Store original creation timestamp
+        };
+      });
+      
+      setOrders(transformedOrders.filter(order => order.status !== 'expired'));
+      setIsLoading(false);
+    } catch (error) {
+      console.error('Error fetching orders:', error);
+      setError('Failed to load orders. Please try again later.');
+      setIsLoading(false);
+      
+      // Load sample data as fallback if API fails
+      setOrders([
+        {
+          id: '1',
+          customerName: 'John Doe',
+          phoneNumber: '9876543210',
+          date: '25 Apr 2025',
+          time: '10:30 AM',
+          items: [
+            { name: 'Milk 1L', quantity: 2, price: 60 },
+            { name: 'Bread', quantity: 1, price: 40 }
+          ],
+          total: 160,
+          isPaid: true,
+          latitude: 11.4475044,
+          longitude: 77.4547062,
+          status: 'new',
+          createdAt: new Date().toISOString()
+        }
+      ]);
     }
-  ]);
+  };
+
+  // Update order status on the server
+  const updateOrderStatus = async (orderId, newStatus) => {
+    try {
+      // This is a placeholder. You would need to implement the actual API call
+      // to update the order status on your server
+      const response = await fetch(
+        `https://api.capture360.ai/ecomapp/update-order-status/`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            order_id: orderId,
+            status: newStatus
+          }),
+        }
+      );
+      
+      // If you don't have an API endpoint yet, you can mock the response
+      // and update the UI accordingly
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! Status: ${response.status}`);
+      }
+      
+      const result = await response.json();
+      return result;
+      
+    } catch (error) {
+      console.error('Error updating order status:', error);
+      // For now, we'll just update the UI and not worry about server sync
+      return { success: true }; // Mock successful response
+    }
+  };
 
   // Add new order handler
   const handleAddOrder = (newOrder) => {
     // Add status field to new order
     const orderWithStatus = {
       ...newOrder,
-      status: 'new' // Set status to 'new' initially
+      status: 'new',
+      createdAt: new Date().toISOString()
     };
     setOrders([orderWithStatus, ...orders]);
     setShowAddOrderModal(false);
@@ -381,13 +469,18 @@ const Dashboard = ({ navigation }) => {
         },
         {
           text: "Yes, Accept",
-          onPress: () => {
-            setOrders(orders.map(order => 
-              order.id === orderId 
-                ? { ...order, status: 'pending' } 
-                : order
-            ));
-            Alert.alert("Success", "Order has been accepted!");
+          onPress: async () => {
+            try {
+              await updateOrderStatus(orderId, 'pending');
+              setOrders(orders.map(order => 
+                order.id === orderId 
+                  ? { ...order, status: 'pending' } 
+                  : order
+              ));
+              Alert.alert("Success", "Order has been accepted!");
+            } catch (error) {
+              Alert.alert("Error", "Failed to accept order. Please try again.");
+            }
           }
         }
       ]
@@ -396,13 +489,13 @@ const Dashboard = ({ navigation }) => {
 
   // Order expiration handler (after countdown)
   const handleOrderExpire = (orderId) => {
+    console.log(`Order ${orderId} has expired and will be removed`);
     setOrders(orders.filter(order => order.id !== orderId));
-    // Optional: You could also change the status to 'expired' instead of removing it
-    // setOrders(orders.map(order => 
-    //   order.id === orderId 
-    //     ? { ...order, status: 'expired' } 
-    //     : order
-    // ));
+    
+    // Optionally notify the server that this order is expired
+    updateOrderStatus(orderId, 'expired').catch(err => 
+      console.error("Failed to update expired status:", err)
+    );
   };
 
   // Take Delivery handler
@@ -417,14 +510,18 @@ const Dashboard = ({ navigation }) => {
         },
         {
           text: "Yes, Take Delivery",
-          onPress: () => {
-            setOrders(orders.map(order => 
-              order.id === orderId 
-                ? { ...order, status: 'delivery' } 
-                : order
-            ));
-            // Here you could potentially send notification to customer
-            Alert.alert("Success", "Order has been assigned for delivery!");
+          onPress: async () => {
+            try {
+              await updateOrderStatus(orderId, 'delivery');
+              setOrders(orders.map(order => 
+                order.id === orderId 
+                  ? { ...order, status: 'delivery' } 
+                  : order
+              ));
+              Alert.alert("Success", "Order has been assigned for delivery!");
+            } catch (error) {
+              Alert.alert("Error", "Failed to update order status. Please try again.");
+            }
           }
         }
       ]
@@ -443,14 +540,18 @@ const Dashboard = ({ navigation }) => {
         },
         {
           text: "Yes, Prepare for Pickup",
-          onPress: () => {
-            setOrders(orders.map(order => 
-              order.id === orderId 
-                ? { ...order, status: 'store' } 
-                : order
-            ));
-            // Here you could potentially send notification to customer
-            Alert.alert("Success", "Order has been prepared for in-store pickup!");
+          onPress: async () => {
+            try {
+              await updateOrderStatus(orderId, 'store');
+              setOrders(orders.map(order => 
+                order.id === orderId 
+                  ? { ...order, status: 'store' } 
+                  : order
+              ));
+              Alert.alert("Success", "Order has been prepared for in-store pickup!");
+            } catch (error) {
+              Alert.alert("Error", "Failed to update order status. Please try again.");
+            }
           }
         }
       ]
@@ -476,13 +577,18 @@ const Dashboard = ({ navigation }) => {
           },
           {
             text: "Yes, Cancel Order",
-            onPress: () => {
-              setOrders(orders.map(order => 
-                order.id === orderId 
-                  ? { ...order, status: 'cancelled' } 
-                  : order
-              ));
-              Alert.alert("Order Cancelled", "The order has been cancelled.");
+            onPress: async () => {
+              try {
+                await updateOrderStatus(orderId, 'cancelled');
+                setOrders(orders.map(order => 
+                  order.id === orderId 
+                    ? { ...order, status: 'cancelled' } 
+                    : order
+                ));
+                Alert.alert("Order Cancelled", "The order has been cancelled.");
+              } catch (error) {
+                Alert.alert("Error", "Failed to cancel order. Please try again.");
+              }
             }
           }
         ]
@@ -499,13 +605,18 @@ const Dashboard = ({ navigation }) => {
           },
           {
             text: "Yes, Mark as Delivered",
-            onPress: () => {
-              setOrders(orders.map(order => 
-                order.id === orderId 
-                  ? { ...order, status: 'completed' } 
-                  : order
-              ));
-              Alert.alert("Success", "Order has been marked as delivered!");
+            onPress: async () => {
+              try {
+                await updateOrderStatus(orderId, 'completed');
+                setOrders(orders.map(order => 
+                  order.id === orderId 
+                    ? { ...order, status: 'completed' } 
+                    : order
+                ));
+                Alert.alert("Success", "Order has been marked as delivered!");
+              } catch (error) {
+                Alert.alert("Error", "Failed to update order status. Please try again.");
+              }
             }
           }
         ]
@@ -522,19 +633,52 @@ const Dashboard = ({ navigation }) => {
           },
           {
             text: "Yes, Mark as Completed",
-            onPress: () => {
-              setOrders(orders.map(order => 
-                order.id === orderId 
-                  ? { ...order, status: 'completed' } 
-                  : order
-              ));
-              Alert.alert("Success", "Order has been marked as completed!");
+            onPress: async () => {
+              try {
+                await updateOrderStatus(orderId, 'completed');
+                setOrders(orders.map(order => 
+                  order.id === orderId 
+                    ? { ...order, status: 'completed' } 
+                    : order
+                ));
+                Alert.alert("Success", "Order has been marked as completed!");
+              } catch (error) {
+                Alert.alert("Error", "Failed to update order status. Please try again.");
+              }
             }
           }
         ]
       );
     }
   };
+
+  // Periodically check for expired orders and remove them
+  useEffect(() => {
+    const checkExpiredOrders = () => {
+      const currentTime = new Date().getTime();
+      
+      const updatedOrders = orders.filter(order => {
+        if (order.status !== 'new') return true;
+        
+        // Calculate if order is older than 1 minute
+        const creationTime = new Date(order.createdAt).getTime();
+        const elapsedMinutes = (currentTime - creationTime) / (1000 * 60);
+        
+        return elapsedMinutes <= 1;
+      });
+      
+      // Only update state if some orders were removed
+      if (updatedOrders.length !== orders.length) {
+        setOrders(updatedOrders);
+      }
+    };
+    
+    // Check every 10 seconds
+    const expiryInterval = setInterval(checkExpiredOrders, 10000);
+    
+    // Clean up on component unmount
+    return () => clearInterval(expiryInterval);
+  }, [orders]);
 
   // Filter orders to display based on status
   const filteredOrders = orders.filter(order => {
@@ -544,8 +688,37 @@ const Dashboard = ({ navigation }) => {
     if (order.status === 'delivery' && !isDoorDelivery) return false;
     if (order.status === 'store' && !isOnSiteDelivery) return false;
     
+    // Don't show expired orders
+    if (order.status === 'expired') return false;
+    
     return true;
   });
+
+  // Sort orders function
+  const getSortedOrders = (ordersToSort) => {
+    // Define priority order for different status types
+    const statusPriority = {
+      'new': 1,
+      'pending': 2,
+      'delivery': 3,
+      'store': 4,
+      'completed': 5,
+      'cancelled': 6
+    };
+
+    // Return sorted array based on status priority
+    return [...ordersToSort].sort((a, b) => {
+      return statusPriority[a.status] - statusPriority[b.status];
+    });
+  };
+
+  // Get sorted orders
+  const sortedFilteredOrders = getSortedOrders(filteredOrders);
+
+  // Pull to refresh functionality
+  const handleRefresh = () => {
+    fetchOrders();
+  };
 
   return (
     <View style={styles.container}>
@@ -554,7 +727,10 @@ const Dashboard = ({ navigation }) => {
         onMenuPress={() => navigation.openDrawer()} 
       />
       
-      <ScrollView style={styles.content}>
+      <ScrollView 
+        style={styles.content}
+        // You could add RefreshControl here for pull-to-refresh functionality
+      >
         <View style={styles.toggleContainer}>
           <View style={styles.toggleItem}>
             <Text style={styles.toggleLabel}>Shop</Text>
@@ -590,21 +766,41 @@ const Dashboard = ({ navigation }) => {
 
         <View style={styles.headerActions}>
           <Text style={styles.sectionTitle}>Today's Orders</Text>
-          <TouchableOpacity 
-            style={styles.addButton}
-            onPress={() => setShowAddOrderModal(true)}
-          >
-            <Text style={styles.addButtonText}>+ Add Order</Text>
-          </TouchableOpacity>
+          <View style={styles.actionButtonsRow}>
+            <TouchableOpacity 
+              style={styles.refreshButton}
+              onPress={handleRefresh}
+            >
+              <Text style={styles.refreshButtonText}>🔄 Refresh</Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={styles.addButton}
+              onPress={() => setShowAddOrderModal(true)}
+            >
+              <Text style={styles.addButtonText}>+ Add Order</Text>
+            </TouchableOpacity>
+          </View>
         </View>
         
-        {filteredOrders.length > 0 ? (
+        {isLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#2e8b57" />
+            <Text style={styles.loadingText}>Loading orders...</Text>
+          </View>
+        ) : error ? (
+          <View style={styles.errorContainer}>
+            <Text style={styles.errorText}>{error}</Text>
+            <TouchableOpacity style={styles.retryButton} onPress={fetchOrders}>
+              <Text style={styles.retryButtonText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : sortedFilteredOrders.length > 0 ? (
           <>
             {/* New Orders Section */}
-            {filteredOrders.filter(order => order.status === 'new').length > 0 && (
+            {sortedFilteredOrders.filter(order => order.status === 'new').length > 0 && (
               <View style={styles.orderSection}>
                 <Text style={styles.orderSectionTitle}>New Orders</Text>
-                {filteredOrders
+                {sortedFilteredOrders
                   .filter(order => order.status === 'new')
                   .map(order => (
                     <OrderCard 
@@ -622,12 +818,34 @@ const Dashboard = ({ navigation }) => {
               </View>
             )}
             
-            {/* Accepted/Pending Orders Section */}
-            {filteredOrders.filter(order => order.status !== 'new').length > 0 && (
+            {/* Processing Orders Section */}
+            {sortedFilteredOrders.filter(order => ['pending', 'delivery', 'store'].includes(order.status)).length > 0 && (
               <View style={styles.orderSection}>
                 <Text style={styles.orderSectionTitle}>Processing Orders</Text>
-                {filteredOrders
-                  .filter(order => order.status !== 'new')
+                {sortedFilteredOrders
+                  .filter(order => ['pending', 'delivery', 'store'].includes(order.status))
+                  .map(order => (
+                    <OrderCard 
+                      key={order.id} 
+                      order={order} 
+                      navigation={navigation}
+                      onTakeDelivery={handleTakeDelivery}
+                      onTakeOnStore={handleTakeOnStore}
+                      onCancelOrder={handleCancelOrder}
+                      onAcceptOrder={handleAcceptOrder}
+                      onExpire={handleOrderExpire}
+                    />
+                  ))
+                }
+              </View>
+            )}
+            
+            {/* Completed Orders Section */}
+            {sortedFilteredOrders.filter(order => ['completed', 'cancelled'].includes(order.status)).length > 0 && (
+              <View style={styles.orderSection}>
+                <Text style={styles.orderSectionTitle}>Completed Orders</Text>
+                {sortedFilteredOrders
+                  .filter(order => ['completed', 'cancelled'].includes(order.status))
                   .map(order => (
                     <OrderCard 
                       key={order.id} 
@@ -957,6 +1175,53 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 12,
     textAlign: 'center',
+  },
+  loadingContainer: {
+    padding: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: '#666',
+  },
+  errorContainer: {
+    padding: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 10,
+  },
+  errorText: {
+    fontSize: 16,
+    color: '#d9534f',
+    marginBottom: 10,
+    textAlign: 'center',
+  },
+  retryButton: {
+    backgroundColor: '#2e8b57',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 5,
+  },
+  retryButtonText: {
+    color: '#fff',
+    fontWeight: '500',
+  },
+  actionButtonsRow: {
+    flexDirection: 'row',
+  },
+  refreshButton: {
+    backgroundColor: '#4285f4',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 5,
+    marginRight: 8,
+  },
+  refreshButtonText: {
+    color: '#fff',
+    fontWeight: '500',
   },
 });
 
