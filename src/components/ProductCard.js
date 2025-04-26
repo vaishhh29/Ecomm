@@ -19,7 +19,7 @@ const ProductCard = ({ product }) => {
     const fetchProductDetails = async () => {
       try {
         setLoading(true);
-        const response = await fetch(`https://api.capture360.ai/ecomapp/products/${product.id}/`);
+        const response = await fetch(`http://192.168.1.36:8080/ecomapp/products/${product.id}/`);
         
         if (!response.ok) {
           throw new Error('Failed to fetch product details');

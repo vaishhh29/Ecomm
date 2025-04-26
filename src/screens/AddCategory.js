@@ -15,14 +15,14 @@ import {
 import Header from '../components/Header';
 import { useNavigation } from '@react-navigation/native';
 
-const BASE_URL = 'https://api.capture360.ai/ecomapp';
+const BASE_URL = 'http://192.168.1.36:8080/ecomapp';
 const DEFAULT_IMAGE = 'https://via.placeholder.com/150';
 
 const CategoryCard = ({ category, onPress, onToggleStatus }) => {
   // Format the image URL correctly
   const imageUrl = category.image 
     ? (category.image.startsWith('/media') 
-        ? `https://api.capture360.ai/${category.image}` 
+        ? `http://192.168.1.36:8080/${category.image}` 
         : category.image)
     : DEFAULT_IMAGE;
 

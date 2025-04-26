@@ -16,71 +16,93 @@ import {
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import axios from 'axios';
+// Import the new components
+import ChangePasswordComponent from '../components/ChangePasswordComponent';
+import EditProfileComponent from '../components/EditProfileComponent';
+import ChangePhotoComponent from '../components/ChangePhotoComponent';
+// Import location service
+import { getCurrentLocation, getAddressFromCoordinates } from '../components/locationService';
+
+const API_URL = 'http://192.168.1.36:8080/ecomapp/profiles/';
 
 const ProfileScreen = ({ navigation }) => {
-  const { user, updateUserProfile, loading } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   
-  // Initialize state with user data or default values
   const [isEditing, setIsEditing] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [formData, setFormData] = useState({
-    username: user?.username || '',
-    name: user?.name || '',
-    mobile: user?.mobile || '',
-    email: user?.email || '',
+    username: '',
+    name: '',
+    mobile: '',
+    email: '',
     password: '',
-    address: user?.address || '',
-    shopName: user?.shopName || '',
-    latitude: user?.latitude || '',
-    longitude: user?.longitude || '',
-    category: user?.category || '',
-    openingTime: user?.openingTime || '09:00',
-    closingTime: user?.closingTime || '18:00',
-    deliverOrder: user?.deliverOrder !== false,
-    isVerified: user?.isVerified || false,
-    profileImage: user?.profileImage || null,
-    shopImage: user?.shopImage || null,
+    address: '',
+    shopName: '',
+    latitude: '',
+    longitude: '',
+    category: '',
+    openingTime: '09:00',
+    closingTime: '18:00',
+    deliverOrder: true,
+    isVerified: false,
+    profileImage: null,
+    shopImage: null,
   });
+
+  // States for modals
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [showEditProfile, setShowEditProfile] = useState(false);
+  const [showProfilePhoto, setShowProfilePhoto] = useState(false);
+  const [showShopPhoto, setShowShopPhoto] = useState(false);
 
   // States for time pickers
   const [showOpeningPicker, setShowOpeningPicker] = useState(false);
   const [showClosingPicker, setShowClosingPicker] = useState(false);
 
+  // Fetch profile data on component mount
   useEffect(() => {
-    // Request permission for image library on component mount
-    (async () => {
-      if (Platform.OS !== 'web') {
-        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (status !== 'granted') {
-          Alert.alert('Permission needed', 'Sorry, we need camera roll permissions to change profile pictures!');
-        }
-      }
-    })();
+    fetchProfileData();
   }, []);
 
-  // Refresh form data when user data changes
-  useEffect(() => {
-    if (user) {
+  const fetchProfileData = async () => {
+    try {
+      setLoading(true);
+      const response = await axios.get(API_URL);
+      const profileData = response.data;
+      
+      // Map API response to our form data structure
       setFormData({
-        ...formData,
-        username: user.username || '',
-        name: user.name || '',
-        mobile: user.mobile || '',
-        email: user.email || '',
-        address: user.address || '',
-        shopName: user.shopName || '',
-        latitude: user.latitude || '',
-        longitude: user.longitude || '',
-        category: user.category || '',
-        openingTime: user.openingTime || '09:00',
-        closingTime: user.closingTime || '18:00',
-        deliverOrder: user.deliverOrder !== false,
-        isVerified: user.isVerified || false,
-        profileImage: user.profileImage || null,
-        shopImage: user.shopImage || null,
+        username: user?.username || '',
+        name: user?.name || '',
+        mobile: profileData.phone_number || '',
+        email: profileData.email || '',
+        password: '',
+        address: user?.address || '',
+        shopName: profileData.shop_name || '',
+        latitude: profileData.latitude ? profileData.latitude.toString() : '',
+        longitude: profileData.longitude ? profileData.longitude.toString() : '',
+        category: profileData.category ? profileData.category.toString() : '',
+        openingTime: profileData.opening_time ? profileData.opening_time.substring(0, 5) : '09:00',
+        closingTime: profileData.closing_time ? profileData.closing_time.substring(0, 5) : '18:00',
+        deliverOrder: profileData.delivers_orders !== false,
+        isVerified: profileData.is_verified || false,
+        profileImage: user?.profileImage || null,
+        shopImage: profileData.shop_image || null,
+        createdAt: profileData.created_at,
+        updatedAt: profileData.updated_at,
       });
+      setError(null);
+    } catch (err) {
+      console.error('Error fetching profile data:', err);
+      setError('Failed to load profile data');
+      Alert.alert('Error', 'Failed to load profile data. Please try again.');
+    } finally {
+      setLoading(false);
     }
-  }, [user]);
+  };
 
   const handleChange = (key, value) => {
     setFormData({
@@ -107,78 +129,105 @@ const ProfileScreen = ({ navigation }) => {
     }
   };
 
-  const pickImage = async (type) => {
-    try {
-      setUploadingImage(true);
-      let result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: type === 'profile' ? [1, 1] : [16, 9],
-        quality: 0.7,
-      });
+  // Modified to open ChangePhotoComponent instead of direct picking
+  const pickImage = (type) => {
+    if (type === 'profile') {
+      setShowProfilePhoto(true);
+    } else {
+      setShowShopPhoto(true);
+    }
+  };
 
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        const imageUri = result.assets[0].uri;
-        
-        // Here you would typically upload the image to your server
-        // and get back a URL, but for this example we'll just update the local state
-        setFormData({
-          ...formData,
-          [type === 'profile' ? 'profileImage' : 'shopImage']: imageUri
-        });
-      }
+  // New function to handle location fetching
+  const handleGetLocation = async () => {
+    try {
+      Alert.alert(
+        'Get Current Location', 
+        'Do you want to use your current location?',
+        [
+          {
+            text: 'Cancel',
+            style: 'cancel'
+          },
+          {
+            text: 'OK',
+            onPress: async () => {
+              const locationData = await getCurrentLocation();
+              
+              if (locationData) {
+                setFormData({
+                  ...formData,
+                  latitude: locationData.latitude.toString(),
+                  longitude: locationData.longitude.toString(),
+                  address: locationData.address
+                });
+                
+                Alert.alert('Success', 'Location updated successfully');
+              }
+            }
+          }
+        ]
+      );
     } catch (error) {
-      Alert.alert('Error', 'Failed to select image.');
-      console.error('Image picking error:', error);
-    } finally {
-      setUploadingImage(false);
+      console.error('Location error:', error);
+      Alert.alert('Error', 'Failed to get location information');
     }
   };
 
   const handleSave = async () => {
     try {
-      // Here you would typically call an API to update the user profile
-      if (updateUserProfile) {
-        // Add timestamp for updated_at
-        const dataToUpdate = {
-          ...formData,
-          updatedAt: new Date().toISOString()
-        };
-        await updateUserProfile(dataToUpdate);
+      setLoading(true);
+      
+      // Prepare data for API
+      const dataToUpdate = {
+        shop_name: formData.shopName,
+        phone_number: formData.mobile,
+        email: formData.email,
+        latitude: parseFloat(formData.latitude) || null,
+        longitude: parseFloat(formData.longitude) || null,
+        opening_time: `${formData.openingTime}:00`,
+        closing_time: `${formData.closingTime}:00`,
+        delivers_orders: formData.deliverOrder,
+        category: parseInt(formData.category) || null,
+      };
+
+      // PUT request to update profile
+      const response = await axios.put(API_URL, dataToUpdate);
+      
+      if (response.status === 200) {
         Alert.alert('Success', 'Profile updated successfully');
+        fetchProfileData(); // Refresh data after update
+        setIsEditing(false);
       } else {
-        Alert.alert('Error', 'Update function not available');
+        throw new Error('Failed to update profile');
       }
-      setIsEditing(false);
     } catch (error) {
       console.error('Update profile error:', error);
       Alert.alert('Error', 'Failed to update profile. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleGetLocation = () => {
-    Alert.alert(
-      'Get Current Location', 
-      'Do you want to use your current location?',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel'
-        },
-        {
-          text: 'OK',
-          onPress: () => {
-            // This would typically use device location
-            Alert.alert('Location', 'Location services would be implemented here');
-          }
-        }
-      ]
-    );
+  // New function to handle profile updates from EditProfileComponent
+  const handleProfileUpdate = (updatedData) => {
+    setFormData(updatedData);
+    fetchProfileData(); // Refresh all data from API
   };
 
-  const handleChangePassword = () => {
-    // Navigate to change password screen or show modal
-    Alert.alert('Change Password', 'This would navigate to password change screen');
+  // New function to handle photo updates
+  const handlePhotoUpdate = (photoType, imageUrl) => {
+    if (photoType === 'profile') {
+      setFormData({
+        ...formData,
+        profileImage: imageUrl
+      });
+    } else {
+      setFormData({
+        ...formData,
+        shopImage: imageUrl
+      });
+    }
   };
 
   const renderSectionHeader = (title, icon) => (
@@ -216,9 +265,52 @@ const ProfileScreen = ({ navigation }) => {
     </View>
   );
 
+  if (loading && !formData.shopName) {
+    return (
+      <SafeAreaView style={[styles.safeArea, styles.loadingContainer]}>
+        <ActivityIndicator size="large" color="#0066cc" />
+        <Text style={styles.loadingText}>Loading profile data...</Text>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+      
+      {/* Change Password Modal */}
+      <ChangePasswordComponent 
+        visible={showChangePassword}
+        onClose={() => setShowChangePassword(false)}
+        userId={user?.id}
+      />
+      
+      {/* Edit Profile Modal */}
+      <EditProfileComponent 
+        visible={showEditProfile}
+        onClose={() => setShowEditProfile(false)}
+        initialData={formData}
+        onSave={handleProfileUpdate}
+      />
+      
+      {/* Change Profile Photo Modal */}
+      <ChangePhotoComponent
+        visible={showProfilePhoto}
+        onClose={() => setShowProfilePhoto(false)}
+        photoType="profile"
+        currentImage={formData.profileImage}
+        onPhotoUpdated={(imageUrl) => handlePhotoUpdate('profile', imageUrl)}
+      />
+      
+      {/* Change Shop Photo Modal */}
+      <ChangePhotoComponent
+        visible={showShopPhoto}
+        onClose={() => setShowShopPhoto(false)}
+        photoType="shop"
+        currentImage={formData.shopImage}
+        onPhotoUpdated={(imageUrl) => handlePhotoUpdate('shop', imageUrl)}
+      />
+      
       <View style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity 
@@ -230,18 +322,11 @@ const ProfileScreen = ({ navigation }) => {
           </TouchableOpacity>
           <Text style={styles.headerTitle}>My Profile</Text>
           <TouchableOpacity 
-            onPress={() => isEditing ? handleSave() : setIsEditing(true)}
+            onPress={() => setShowEditProfile(true)}
             style={styles.editButton}
             activeOpacity={0.7}
-            disabled={loading || uploadingImage}
           >
-            {loading ? (
-              <ActivityIndicator size="small" color="#0066cc" />
-            ) : (
-              <Text style={styles.editButtonText}>
-                {isEditing ? 'Save' : 'Edit'}
-              </Text>
-            )}
+            <Text style={styles.editButtonText}>Edit</Text>
           </TouchableOpacity>
         </View>
 
@@ -265,18 +350,15 @@ const ProfileScreen = ({ navigation }) => {
                 </View>
               )}
             </View>
-            {isEditing && (
-              <TouchableOpacity 
-                style={styles.changePhotoButton}
-                onPress={() => pickImage('profile')}
-                activeOpacity={0.7}
-                disabled={uploadingImage}
-              >
-                <Text style={styles.photoIcon}>📷</Text>
-                <Text style={styles.changePhotoText}>Change Photo</Text>
-              </TouchableOpacity>
-            )}
-            <Text style={styles.userName}>{formData.name || formData.username || 'Shop Owner'}</Text>
+            <TouchableOpacity 
+              style={styles.changePhotoButton}
+              onPress={() => setShowProfilePhoto(true)}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.photoIcon}>📷</Text>
+              <Text style={styles.changePhotoText}>Change Photo</Text>
+            </TouchableOpacity>
+            <Text style={styles.userName}>{formData.name || formData.shopName || 'Shop Owner'}</Text>
             <View style={styles.verificationBadge}>
               <Text style={styles.verificationIcon}>
                 {formData.isVerified ? "✓" : "⏱"}
@@ -290,7 +372,7 @@ const ProfileScreen = ({ navigation }) => {
             </View>
           </View>
 
-          {/* Shop Image Section */}
+          {/* Shop Information Section */}
           <View style={styles.infoSection}>
             {renderSectionHeader('Shop Information', '🏪')}
             
@@ -304,83 +386,29 @@ const ProfileScreen = ({ navigation }) => {
                 style={styles.shopImage}
                 resizeMode="cover"
               />
-              {isEditing && (
-                <TouchableOpacity 
-                  style={styles.changeShopPhotoButton}
-                  onPress={() => pickImage('shop')}
-                  activeOpacity={0.7}
-                  disabled={uploadingImage}
-                >
-                  <Text style={styles.changeShopPhotoText}>📷</Text>
-                </TouchableOpacity>
-              )}
+              <TouchableOpacity 
+                style={styles.changeShopPhotoButton}
+                onPress={() => setShowShopPhoto(true)}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.changeShopPhotoText}>📷</Text>
+              </TouchableOpacity>
             </View>
             
-            {renderInfoField('Shop Name', formData.shopName, true, {fieldName: 'shopName', iconName: '🏪'})}
-            
-            {renderInfoField('Category', formData.category, true, {fieldName: 'category', iconName: '📂'})}
+            {renderInfoField('Shop Name', formData.shopName, false, {fieldName: 'shopName', iconName: '🏪'})}
+            {renderInfoField('Category', formData.category, false, {fieldName: 'category', iconName: '📂'})}
             
             <View style={styles.businessHours}>
               <Text style={styles.businessHoursTitle}>Business Hours</Text>
               <View style={styles.timeRow}>
                 <View style={styles.timeField}>
                   <Text style={styles.infoLabel}>Opening Time</Text>
-                  {isEditing ? (
-                    <TouchableOpacity 
-                      onPress={() => setShowOpeningPicker(true)}
-                      style={styles.timePickerButton}
-                    >
-                      <Text style={styles.timeIcon}>🕒</Text>
-                      <Text style={styles.timePickerText}>{formData.openingTime}</Text>
-                    </TouchableOpacity>
-                  ) : (
-                    <Text style={styles.infoValue}>{formData.openingTime || 'Not set'}</Text>
-                  )}
-                  {showOpeningPicker && (
-                    <DateTimePicker
-                      value={(() => {
-                        const [hours, minutes] = formData.openingTime.split(':');
-                        const date = new Date();
-                        date.setHours(parseInt(hours, 10));
-                        date.setMinutes(parseInt(minutes, 10));
-                        return date;
-                      })()}
-                      mode="time"
-                      is24Hour={true}
-                      display="default"
-                      onChange={(event, selectedTime) => handleTimeChange(event, selectedTime, 'openingTime')}
-                    />
-                  )}
+                  <Text style={styles.infoValue}>{formData.openingTime || 'Not set'}</Text>
                 </View>
                 
                 <View style={styles.timeField}>
                   <Text style={styles.infoLabel}>Closing Time</Text>
-                  {isEditing ? (
-                    <TouchableOpacity 
-                      onPress={() => setShowClosingPicker(true)}
-                      style={styles.timePickerButton}
-                    >
-                      <Text style={styles.timeIcon}>🕒</Text>
-                      <Text style={styles.timePickerText}>{formData.closingTime}</Text>
-                    </TouchableOpacity>
-                  ) : (
-                    <Text style={styles.infoValue}>{formData.closingTime || 'Not set'}</Text>
-                  )}
-                  {showClosingPicker && (
-                    <DateTimePicker
-                      value={(() => {
-                        const [hours, minutes] = formData.closingTime.split(':');
-                        const date = new Date();
-                        date.setHours(parseInt(hours, 10));
-                        date.setMinutes(parseInt(minutes, 10));
-                        return date;
-                      })()}
-                      mode="time"
-                      is24Hour={true}
-                      display="default"
-                      onChange={(event, selectedTime) => handleTimeChange(event, selectedTime, 'closingTime')}
-                    />
-                  )}
+                  <Text style={styles.infoValue}>{formData.closingTime || 'Not set'}</Text>
                 </View>
               </View>
             </View>
@@ -388,72 +416,47 @@ const ProfileScreen = ({ navigation }) => {
             <View style={styles.locationContainer}>
               <View style={styles.locationHeader}>
                 <Text style={styles.locationTitle}>Shop Location</Text>
-                {isEditing && (
-                  <TouchableOpacity 
-                    style={styles.getLocationButton}
-                    onPress={handleGetLocation}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.getLocationIcon}>📍</Text>
-                    <Text style={styles.getLocationText}>Get Current</Text>
-                  </TouchableOpacity>
-                )}
+                <TouchableOpacity 
+                  style={styles.getLocationButton}
+                  onPress={handleGetLocation}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.getLocationIcon}>📍</Text>
+                  <Text style={styles.getLocationText}>Get Current</Text>
+                </TouchableOpacity>
               </View>
               
               <View style={styles.coordinatesContainer}>
                 <View style={styles.coordinateField}>
                   <Text style={styles.infoLabel}>Latitude</Text>
-                  {isEditing ? (
-                    <TextInput
-                      style={styles.input}
-                      value={formData.latitude}
-                      onChangeText={(text) => handleChange('latitude', text)}
-                      placeholder="Enter latitude"
-                      keyboardType="numeric"
-                    />
-                  ) : (
-                    <Text style={styles.infoValue}>{formData.latitude || 'Not set'}</Text>
-                  )}
+                  <Text style={styles.infoValue}>{formData.latitude || 'Not set'}</Text>
                 </View>
                 
                 <View style={styles.coordinateField}>
                   <Text style={styles.infoLabel}>Longitude</Text>
-                  {isEditing ? (
-                    <TextInput
-                      style={styles.input}
-                      value={formData.longitude}
-                      onChangeText={(text) => handleChange('longitude', text)}
-                      placeholder="Enter longitude"
-                      keyboardType="numeric"
-                    />
-                  ) : (
-                    <Text style={styles.infoValue}>{formData.longitude || 'Not set'}</Text>
-                  )}
+                  <Text style={styles.infoValue}>{formData.longitude || 'Not set'}</Text>
                 </View>
               </View>
+              
+              {formData.address && (
+                <View style={styles.addressContainer}>
+                  <Text style={styles.infoLabel}>Address</Text>
+                  <Text style={styles.infoValue}>{formData.address}</Text>
+                </View>
+              )}
             </View>
             
             <View style={styles.deliveryOption}>
               <Text style={styles.infoLabel}>Delivery Service</Text>
               <View style={styles.deliverySwitch}>
-                {isEditing ? (
-                  <Switch
-                    value={formData.deliverOrder}
-                    onValueChange={(value) => handleChange('deliverOrder', value)}
-                    trackColor={{ false: "#d1d1d1", true: "#bde0fe" }}
-                    thumbColor={formData.deliverOrder ? "#0066cc" : "#f4f3f4"}
-                    ios_backgroundColor="#d1d1d1"
-                  />
-                ) : (
-                  <View style={[
-                    styles.deliveryStatus,
-                    formData.deliverOrder ? styles.activeDelivery : styles.inactiveDelivery
-                  ]}>
-                    <Text style={styles.deliveryStatusText}>
-                      {formData.deliverOrder ? 'Active' : 'Inactive'}
-                    </Text>
-                  </View>
-                )}
+                <View style={[
+                  styles.deliveryStatus,
+                  formData.deliverOrder ? styles.activeDelivery : styles.inactiveDelivery
+                ]}>
+                  <Text style={styles.deliveryStatusText}>
+                    {formData.deliverOrder ? 'Active' : 'Inactive'}
+                  </Text>
+                </View>
               </View>
             </View>
           </View>
@@ -462,86 +465,51 @@ const ProfileScreen = ({ navigation }) => {
           <View style={styles.infoSection}>
             {renderSectionHeader('Personal Information', '👤')}
             
-            {renderInfoField('Username', formData.username, true, {fieldName: 'username', iconName: '👤'})}
-            
-            {renderInfoField('Full Name', formData.name, true, {fieldName: 'name', iconName: '👤'})}
-            
-            {renderInfoField('Mobile', formData.mobile, true, {
-              fieldName: 'mobile', 
-              keyboardType: 'phone-pad',
-              iconName: '📱'
-            })}
-            
-            {renderInfoField('Email', formData.email, true, {
-              fieldName: 'email', 
-              keyboardType: 'email-address',
-              iconName: '✉️'
-            })}
-            
-            {isEditing && (
-              <View style={styles.infoItem}>
-                <View style={styles.labelContainer}>
-                  <Text style={styles.fieldIcon}>🔒</Text>
-                  <Text style={styles.infoLabel}>Password</Text>
-                </View>
-                <TextInput
-                  style={styles.input}
-                  value={formData.password}
-                  onChangeText={(text) => handleChange('password', text)}
-                  placeholder="Enter new password"
-                  secureTextEntry={true}
-                />
-              </View>
-            )}
-            
-            {renderInfoField('Address', formData.address, true, {
-              fieldName: 'address',
-              multiline: true,
-              numberOfLines: 3,
-              iconName: '📍'
-            })}
+            {renderInfoField('Username', formData.username, false, {fieldName: 'username', iconName: '👤'})}
+            {renderInfoField('Full Name', formData.name, false, {fieldName: 'name', iconName: '👤'})}
+            {renderInfoField('Mobile', formData.mobile, false, {fieldName: 'mobile', iconName: '📱'})}
+            {renderInfoField('Email', formData.email, false, {fieldName: 'email', iconName: '✉️'})}
+            {renderInfoField('Address', formData.address, false, {fieldName: 'address', iconName: '📍'})}
           </View>
 
           {/* Account Information Section */}
           <View style={styles.infoSection}>
             {renderSectionHeader('Account Information', '🛡️')}
             
-            {renderInfoField('Role', user?.role || 'Shop Owner', false, {iconName: '🏷️'})}
+            {renderInfoField('Role', 'Shop Owner', false, {iconName: '🏷️'})}
             
             {renderInfoField('Verification Status', 
-              user?.isVerified ? 'Verified' : 'Unverified', 
+              formData.isVerified ? 'Verified' : 'Unverified', 
               false, 
               {
-                style: user?.isVerified ? styles.verifiedText : styles.unverifiedText,
+                style: formData.isVerified ? styles.verifiedText : styles.unverifiedText,
                 iconName: '✓'
               }
             )}
             
             {renderInfoField('Account Created', 
-              user?.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'Unknown',
+              formData.createdAt ? new Date(formData.createdAt).toLocaleDateString() : 'Unknown',
               false,
               {iconName: '📅'}
             )}
             
             {renderInfoField('Last Updated', 
-              user?.updatedAt ? new Date(user.updatedAt).toLocaleDateString() : 'Not updated yet',
+              formData.updatedAt ? new Date(formData.updatedAt).toLocaleDateString() : 'Not updated yet',
               false,
               {iconName: '🔄'}
             )}
           </View>
 
-          {!isEditing && (
-            <View style={styles.actionButtons}>
-              <TouchableOpacity 
-                style={styles.changePasswordButton}
-                onPress={handleChangePassword}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.buttonIcon}>🔒</Text>
-                <Text style={styles.changePasswordText}>Change Password</Text>
-              </TouchableOpacity>
-            </View>
-          )}
+          <View style={styles.actionButtons}>
+            <TouchableOpacity 
+              style={styles.changePasswordButton}
+              onPress={() => setShowChangePassword(true)}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.buttonIcon}>🔒</Text>
+              <Text style={styles.changePasswordText}>Change Password</Text>
+            </TouchableOpacity>
+          </View>
         </ScrollView>
       </View>
     </SafeAreaView>
@@ -551,177 +519,181 @@ const ProfileScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#f9f9f9',
+  },
+  loadingContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: '#555',
   },
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 15,
     paddingVertical: 15,
     backgroundColor: '#fff',
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-  },
-  backButton: {
-    padding: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  backButtonText: {
-    fontSize: 22,
-    fontWeight: 'bold',
+    borderBottomColor: '#e1e1e1',
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: 'bold',
     color: '#333',
   },
+  backButton: {
+    padding: 5,
+  },
+  backButtonText: {
+    fontSize: 24,
+    color: '#0066cc',
+  },
   editButton: {
-    padding: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    backgroundColor: '#0066cc',
+    borderRadius: 4,
   },
   editButtonText: {
-    fontSize: 16,
-    color: '#0066cc',
+    color: '#fff',
     fontWeight: '500',
   },
   contentContainer: {
-    padding: 16,
     paddingBottom: 30,
   },
   profileImageContainer: {
     alignItems: 'center',
-    marginBottom: 25,
+    paddingVertical: 20,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e1e1e1',
   },
   imageWrapper: {
     position: 'relative',
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 3,
+    marginBottom: 10,
   },
   profileImage: {
     width: 100,
     height: 100,
     borderRadius: 50,
-    borderWidth: 3,
-    borderColor: '#fff',
+    backgroundColor: '#e1e1e1',
   },
   uploadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     backgroundColor: 'rgba(0,0,0,0.5)',
-    borderRadius: 50,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  userName: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginTop: 12,
-    color: '#2c3e50',
-  },
-  verificationBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 5,
-  },
-  verificationIcon: {
-    fontSize: 12,
-    marginRight: 4,
-  },
-  verificationText: {
-    fontSize: 12,
-    marginLeft: 4,
+    borderRadius: 50,
   },
   changePhotoButton: {
-    marginTop: 10,
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#f0f0f0',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    marginBottom: 10,
   },
   photoIcon: {
     marginRight: 5,
     fontSize: 16,
   },
   changePhotoText: {
-    color: '#0066cc',
+    color: '#555',
     fontSize: 14,
+  },
+  userName: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 5,
+  },
+  verificationBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8f9fa',
+    paddingVertical: 3,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+  },
+  verificationIcon: {
+    marginRight: 5,
+    fontSize: 14,
+  },
+  verificationText: {
+    fontSize: 12,
     fontWeight: '500',
   },
   infoSection: {
+    marginTop: 15,
     backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 18,
-    marginBottom: 16,
-    elevation: 2,
+    borderRadius: 8,
+    marginHorizontal: 15,
+    paddingVertical: 10,
+    paddingHorizontal: 15,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
+    elevation: 2,
+    marginBottom: 5,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 15,
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: '#e1e1e1',
+    marginBottom: 15,
   },
   sectionIcon: {
-    marginRight: 8,
     fontSize: 18,
+    marginRight: 8,
   },
   sectionTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#2c3e50',
+    color: '#333',
   },
   shopImageContainer: {
     position: 'relative',
-    alignItems: 'center',
-    marginBottom: 20,
-    borderRadius: 10,
+    height: 150,
+    marginBottom: 15,
+    borderRadius: 8,
     overflow: 'hidden',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
   },
   shopImage: {
     width: '100%',
-    height: 160,
-    borderRadius: 10,
+    height: '100%',
+    backgroundColor: '#e1e1e1',
   },
   changeShopPhotoButton: {
     position: 'absolute',
-    bottom: 10,
     right: 10,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    borderRadius: 20,
-    width: 40,
-    height: 40,
+    bottom: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
   },
   changeShopPhotoText: {
-    fontSize: 18,
-    color: '#fff',
+    fontSize: 16,
   },
   infoItem: {
-    marginBottom: 16,
+    marginBottom: 15,
   },
   labelContainer: {
     flexDirection: 'row',
@@ -729,17 +701,17 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
   fieldIcon: {
+    fontSize: 14,
     marginRight: 6,
-    fontSize: 18,
   },
   infoLabel: {
     fontSize: 14,
-    color: '#7f8c8d',
+    color: '#666',
+    fontWeight: '500',
   },
   infoValue: {
     fontSize: 16,
-    color: '#34495e',
-    paddingVertical: 4,
+    color: '#333',
   },
   verifiedText: {
     color: '#27ae60',
@@ -752,24 +724,24 @@ const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
     borderColor: '#ddd',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     fontSize: 16,
-    backgroundColor: '#fafafa',
-    color: '#333',
+    backgroundColor: '#f9f9f9',
   },
   multilineInput: {
     height: 80,
     textAlignVertical: 'top',
   },
   businessHours: {
-    marginBottom: 16,
+    marginBottom: 15,
   },
   businessHoursTitle: {
     fontSize: 14,
-    color: '#7f8c8d',
-    marginBottom: 8,
+    fontWeight: '500',
+    color: '#666',
+    marginBottom: 10,
   },
   timeRow: {
     flexDirection: 'row',
@@ -784,44 +756,48 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#ddd',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: '#fafafa',
+    borderRadius: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    backgroundColor: '#f9f9f9',
   },
   timeIcon: {
-    marginRight: 8,
-    fontSize: 16,
+    marginRight: 5,
+    fontSize: 14,
   },
   timePickerText: {
     fontSize: 16,
     color: '#333',
   },
   locationContainer: {
-    marginBottom: 16,
+    marginBottom: 15,
   },
   locationHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    justifyContent: 'space-between',
+    marginBottom: 10,
   },
   locationTitle: {
     fontSize: 14,
-    color: '#7f8c8d',
+    fontWeight: '500',
+    color: '#666',
   },
   getLocationButton: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#f0f0f0',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 4,
   },
   getLocationIcon: {
-    fontSize: 16,
-    marginRight: 4,
+    marginRight: 5,
+    fontSize: 14,
   },
   getLocationText: {
     fontSize: 12,
-    color: '#0066cc',
-    marginLeft: 4,
+    color: '#555',
   },
   coordinatesContainer: {
     flexDirection: 'row',
@@ -833,57 +809,50 @@ const styles = StyleSheet.create({
   },
   deliveryOption: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 8,
+    justifyContent: 'space-between',
+    marginBottom: 10,
   },
   deliverySwitch: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
   },
   deliveryStatus: {
-    paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: 20,
+    paddingHorizontal: 10,
+    borderRadius: 12,
   },
   activeDelivery: {
-    backgroundColor: '#e8f5e9',
+    backgroundColor: '#e6f7eb',
   },
   inactiveDelivery: {
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#f7f3e6',
   },
   deliveryStatusText: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '500',
-    color: '#333',
   },
   actionButtons: {
     alignItems: 'center',
-    marginTop: 10,
-    marginBottom: 20,
+    marginTop: 20,
+    marginBottom: 10,
   },
   changePasswordButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
     backgroundColor: '#0066cc',
-    borderRadius: 8,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 25,
   },
   buttonIcon: {
     marginRight: 8,
-    fontSize: 18,
+    fontSize: 16,
     color: '#fff',
   },
   changePasswordText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '600',
+    color: '#fff',
+    fontWeight: '500',
+    fontSize: 16,
   },
 });
 

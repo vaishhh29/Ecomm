@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 
 // Fix API URL to be consistent throughout the code
-const API_URL = 'https://api.capture360.ai/ecomapp';
+const API_URL = 'https://192.168.1.36:8080/ecomapp';
 
 const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory }) => {
   const [productName, setProductName] = useState('');

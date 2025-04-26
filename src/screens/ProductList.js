@@ -17,7 +17,7 @@ import AddProductModal from '../models/AddProductModal';
 import AddSubcategoryModal from '../models/AddSubcategoryModal';
 
 // Fix API URL to be consistent throughout the code
-const API_URL = 'https://api.capture360.ai/ecomapp';
+const API_URL = 'http://192.168.1.36:8080/ecomapp';
 
 const ProductList = ({ route }) => {
   const navigation = useNavigation();

@@ -8,14 +8,14 @@ const SignupScreen = ({ navigation }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [role, setRole] = useState('Shop_Keeper');
+  const [role, setRole] = useState('shopkeeper');
   const [isLoading, setIsLoading] = useState(false);
   const [showRoleModal, setShowRoleModal] = useState(false);
   const { login } = useAuth();
   
   const roleOptions = [
-    { label: 'Customer', value: 'customer' },
-    { label: 'Shopkeeper', value: 'Shop_Keeper' },
+    { label: 'customer', value: 'customer' },
+    { label: 'shopkeeper', value: 'shopkeeper' },
   ];
   
   const handleSignup = async () => {
@@ -57,7 +57,9 @@ const SignupScreen = ({ navigation }) => {
       }
       
       // Make the API call
-      const response = await fetch('https://api.capture360.ai/ecomapp/register/user/', {
+
+      //http://192.168.1.36:8080/ecomapp/register/user/
+      const response = await fetch('http://192.168.1.36:8080/ecomapp/register/user/', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

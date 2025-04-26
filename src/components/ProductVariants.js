@@ -14,7 +14,7 @@ import AddVariationModal from '../models/AddVariationModal';
 import { useNavigation } from '@react-navigation/native';
 
 // API URL constant
-const API_URL = 'https://api.capture360.ai/ecomapp';
+const API_URL = 'http://192.168.1.36:8080/ecomapp';
 
 const ProductVariant = ({ route }) => {
   const navigation = useNavigation();

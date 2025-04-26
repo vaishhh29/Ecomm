@@ -109,8 +109,9 @@ export const AuthProvider = ({ children }) => {
       }
       
       // If static auth fails, try the actual API
+      // http://192.168.1.36:8080/ecomapp/login/
       try {
-        const response = await fetch('https://api.capture360.ai/ecomapp/login/', {
+        const response = await fetch('http://192.168.1.36:8080/ecomapp/login/', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
