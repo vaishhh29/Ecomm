@@ -10,11 +10,16 @@ import {
   ActivityIndicator,
   Alert
 } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { useAuth } from '../context/AuthContext'; // Assuming you have an AuthContext for user authentication
 
 // Animated Button Component for blinking effect
 const AnimatedButton = ({ style, textStyle, onPress, children }) => {
   const [fadeAnim] = useState(new Animated.Value(1));
-  
+  const navigation = useNavigation();
+  const { user } = useAuth(); // Assuming you have a userId in your AuthContext
+  const userId = user ? user.user_id : null; // Get user ID from context
+
   useEffect(() => {
     // Create a blinking animation sequence
     Animated.loop(
@@ -57,14 +62,14 @@ const fetchLocationFromCoords = async (latitude, longitude) => {
 };
 
 // Function to accept an order via API
-const acceptOrderAPI = async (orderId) => {
+const acceptOrderAPI = async (orderId,userId) => {
   try {
     // Get authentication token from secure storage
     // This could be AsyncStorage, SecureStore, or your preferred method
     const authToken = await getAuthToken();
     
     const response = await fetch(
-      `http://192.168.1.36:8080/ecomapp/orders/${orderId}/accept/`,
+      `https://api.capture360.ai/ecomapp/orders/${orderId}/acceptt/?user_id=${userId}`,
       {
         method: 'POST',
         headers: {

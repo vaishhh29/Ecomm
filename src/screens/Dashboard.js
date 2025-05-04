@@ -13,6 +13,8 @@ import {
 import Header from '../components/Header';
 import AddOrderForm from '../components/AddOrderForm';
 import OrderCard from './OrderCard';
+import AsyncStorage from '@react-native-async-storage/async-storage'; // For React Native
+import { useAuth } from '../context/AuthContext'; // Assuming you have an AuthContext for user authentication
 
 // Main Dashboard Component - Reduced to ~75% of original size
 const Dashboard = ({ navigation }) => {
@@ -24,6 +26,9 @@ const Dashboard = ({ navigation }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const { user, loading: authLoading } = useAuth();
+  const userId = user?.user_id || null; // Get user ID from context or AsyncStorage
+  
 
   // Fetch orders data from API
   useEffect(() => {
@@ -36,7 +41,7 @@ const Dashboard = ({ navigation }) => {
     setIsLoading(true);
     try {
       const response = await fetch(
-        'http://192.168.1.36:8080/ecomapp/get_all_order_items/'
+        'https://api.capture360.ai/ecomapp/get_all_order_items/'
       );
       
       if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
@@ -116,7 +121,7 @@ const Dashboard = ({ navigation }) => {
   const updateOrderStatus = async (orderId, newStatus) => {
     try {
       const response = await fetch(
-        `http://192.168.1.36:8080/ecomapp/update-order-status/`,
+        `https://api.capture360.ai/ecomapp/update-order-status/`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -142,7 +147,7 @@ const Dashboard = ({ navigation }) => {
     setShowAddOrderModal(false);
   };
 
-  const handleAcceptOrder = (orderId) => {
+  const handleAcceptOrder = (orderId, userId) => {
     Alert.alert(
       "Accept Order",
       "Are you sure you want to accept this order?",
@@ -153,10 +158,10 @@ const Dashboard = ({ navigation }) => {
           onPress: async () => {
             try {
               await fetch(
-                `http://192.168.1.36:8080/ecomapp/orders/${orderId}/accept/`,
+                `https://api.capture360.ai/ecomapp/orders/${orderId}/acceptt/?user_id=${userId}`,
                 { method: 'POST', headers: { 'Content-Type': 'application/json' } }
               );
-              
+              console.log('https://api.capture360.ai/ecomapp/orders/${orderId}/acceptt/?user_id=${userId}');
               setOrders(orders.map(order => 
                 order.id === orderId ? { ...order, status: 'accepted' } : order
               ));
@@ -177,7 +182,7 @@ const Dashboard = ({ navigation }) => {
   const handleOrderExpire = (orderId) => {
     setOrders(orders.filter(order => order.id !== orderId));
     fetch(
-      `http://192.168.1.36:8080/ecomapp/update-order-status/`,
+      `https://api.capture360.ai/ecomapp/update-order-status/`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

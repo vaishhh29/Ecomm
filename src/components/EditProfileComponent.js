@@ -15,7 +15,7 @@ import {
 import DateTimePicker from '@react-native-community/datetimepicker';
 import axios from 'axios';
 
-const API_URL = 'http://192.168.1.36:8080/ecomapp/profiles/';
+const API_URL = 'https://api.capture360.ai/ecomapp/profiles/';
 
 const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
   const [loading, setLoading] = useState(false);

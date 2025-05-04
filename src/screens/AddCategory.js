@@ -15,14 +15,14 @@ import {
 import Header from '../components/Header';
 import { useNavigation } from '@react-navigation/native';
 
-const BASE_URL = 'http://192.168.1.36:8080/ecomapp';
+const BASE_URL = 'https://api.capture360.ai/ecomapp';
 const DEFAULT_IMAGE = 'https://via.placeholder.com/150';
 
 const CategoryCard = ({ category, onPress, onToggleStatus }) => {
   // Format the image URL correctly
   const imageUrl = category.image 
     ? (category.image.startsWith('/media') 
-        ? `http://192.168.1.36:8080/${category.image}` 
+        ? `https://api.capture360.ai/${category.image}` 
         : category.image)
     : DEFAULT_IMAGE;
 
@@ -38,7 +38,7 @@ const CategoryCard = ({ category, onPress, onToggleStatus }) => {
           <Text style={styles.categoryName}>{category.name}</Text>
         </View>
       </View>
-      <TouchableOpacity 
+      {/* <TouchableOpacity 
         style={styles.categoryStatus}
         onPress={(e) => {
           e.stopPropagation(); // Prevent triggering the card's onPress
@@ -52,7 +52,7 @@ const CategoryCard = ({ category, onPress, onToggleStatus }) => {
         <Text style={styles.statusText}>
           {category.is_active ? 'Active' : 'Inactive'}
         </Text>
-      </TouchableOpacity>
+      </TouchableOpacity> */}
     </TouchableOpacity>
   );
 };

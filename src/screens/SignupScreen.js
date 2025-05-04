@@ -58,8 +58,8 @@ const SignupScreen = ({ navigation }) => {
       
       // Make the API call
 
-      //http://192.168.1.36:8080/ecomapp/register/user/
-      const response = await fetch('http://192.168.1.36:8080/ecomapp/register/user/', {
+      //https://api.capture360.ai/ecomapp/register/user/
+      const response = await fetch('https://api.capture360.ai/ecomapp/register/user/', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

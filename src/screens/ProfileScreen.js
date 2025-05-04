@@ -24,10 +24,11 @@ import ChangePhotoComponent from '../components/ChangePhotoComponent';
 // Import location service
 import { getCurrentLocation, getAddressFromCoordinates } from '../components/locationService';
 
-const API_URL = 'http://192.168.1.36:8080/ecomapp/profiles/';
+const API_URL = 'https://api.capture360.ai/ecomapp/profiles/';
 
 const ProfileScreen = ({ navigation }) => {
   const { user, loading: authLoading } = useAuth();
+  
   
   const [isEditing, setIsEditing] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -44,8 +45,8 @@ const ProfileScreen = ({ navigation }) => {
     latitude: '',
     longitude: '',
     category: '',
-    openingTime: '09:00',
-    closingTime: '18:00',
+    openingTime: '',
+    closingTime: '',
     deliverOrder: true,
     isVerified: false,
     profileImage: null,
@@ -72,29 +73,46 @@ const ProfileScreen = ({ navigation }) => {
       setLoading(true);
       const response = await axios.get(API_URL);
       const profileData = response.data;
-      
-      // Map API response to our form data structure
-      setFormData({
-        username: user?.username || '',
-        name: user?.name || '',
-        mobile: profileData.phone_number || '',
-        email: profileData.email || '',
-        password: '',
-        address: user?.address || '',
-        shopName: profileData.shop_name || '',
-        latitude: profileData.latitude ? profileData.latitude.toString() : '',
-        longitude: profileData.longitude ? profileData.longitude.toString() : '',
-        category: profileData.category ? profileData.category.toString() : '',
-        openingTime: profileData.opening_time ? profileData.opening_time.substring(0, 5) : '09:00',
-        closingTime: profileData.closing_time ? profileData.closing_time.substring(0, 5) : '18:00',
-        deliverOrder: profileData.delivers_orders !== false,
-        isVerified: profileData.is_verified || false,
-        profileImage: user?.profileImage || null,
-        shopImage: profileData.shop_image || null,
-        createdAt: profileData.created_at,
-        updatedAt: profileData.updated_at,
-      });
-      setError(null);
+  
+      console.log('User Entered:', user);
+      console.log('Fetched Profile Data:', profileData);
+  
+      // Filter the data based on mobile and phone_number
+      const filteredData = profileData.find(
+        (data) => data.phone_number === user?.mobile
+      );
+  
+      if (filteredData) {
+        // Map API response to our form data structure
+        setFormData({
+          username: user?.username || '',
+          name: user?.name || '',
+          mobile: filteredData.phone_number || '',
+          email: filteredData.email || '',
+          password: '',
+          address: user?.address || '',
+          shopName: filteredData.shop_name || '',
+          latitude: filteredData.latitude ? filteredData.latitude.toString() : '',
+          longitude: filteredData.longitude ? filteredData.longitude.toString() : '',
+          category: filteredData.category ? filteredData.category.toString() : '',
+          openingTime: filteredData.opening_time
+            ? filteredData.opening_time.substring(0, 5)
+            : '09:00',
+          closingTime: filteredData.closing_time
+            ? filteredData.closing_time.substring(0, 5)
+            : '18:00',
+          deliverOrder: filteredData.delivers_orders !== false,
+          isVerified: filteredData.is_verified || false,
+          profileImage: user?.profileImage || null,
+          shopImage: filteredData.shop_image || null,
+          createdAt: filteredData.created_at,
+          updatedAt: filteredData.updated_at,
+        });
+        setError(null);
+      } else {
+        setError('No matching data found for the entered mobile number.');
+        Alert.alert('Error', 'No matching data found for the entered mobile number.');
+      }
     } catch (err) {
       console.error('Error fetching profile data:', err);
       setError('Failed to load profile data');

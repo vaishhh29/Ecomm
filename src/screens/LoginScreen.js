@@ -6,6 +6,7 @@ const LoginScreen = ({ navigation }) => {
   const [mobileNumber, setMobileNumber] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const { login } = useAuth();
   
   const handleLogin = async () => {
@@ -30,6 +31,7 @@ const LoginScreen = ({ navigation }) => {
         navigation.replace('DashboardScreen');
       } else {
         Alert.alert('Login Failed', 'Invalid credentials. Please try again.');
+        console.error('Login failed:', data.message);
       }
     } catch (error) {
       Alert.alert('Error', 'Network error. Please check your connection and try again.');
@@ -60,13 +62,23 @@ const LoginScreen = ({ navigation }) => {
           />
           
           <Text style={styles.label}>Password</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Enter your password"
-            secureTextEntry={true}
-            value={password}
-            onChangeText={setPassword}
-          />
+          <View style={styles.passwordContainer}>
+            <TextInput
+              style={[styles.passwordInput]}
+              placeholder="Enter your password"
+              secureTextEntry={!isPasswordVisible} // Toggle visibility
+              value={password}
+              onChangeText={setPassword}
+            />
+            <TouchableOpacity
+              onPress={() => setIsPasswordVisible(!isPasswordVisible)}
+              style={styles.eyeIcon}
+            >
+              <Text style={{ fontSize: 18 }}>
+                {isPasswordVisible ? '🔒' : '👁️'}
+              </Text>
+            </TouchableOpacity>
+          </View>
           
           <TouchableOpacity
             style={[styles.button, isLoading && styles.disabledButton]}
@@ -159,6 +171,22 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
   },
+  passwordContainer: {
+  flexDirection: 'row', // Ensures TextInput and TouchableOpacity are in the same row
+  alignItems: 'center', // Aligns items vertically in the center
+  backgroundColor: '#f0f0f0',
+  borderRadius: 8,
+  borderWidth: 1,
+  borderColor: '#ddd',
+  marginBottom: 20,
+},
+passwordInput: {
+  flex: 1, // Ensures TextInput takes up the remaining space
+  padding: 15,
+},
+eyeIcon: {
+  padding: 10, // Adds padding around the emoji
+},
 });
 
 export default LoginScreen;

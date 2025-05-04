@@ -17,7 +17,7 @@ import AddProductModal from '../models/AddProductModal';
 import AddSubcategoryModal from '../models/AddSubcategoryModal';
 
 // Fix API URL to be consistent throughout the code
-const API_URL = 'http://192.168.1.36:8080/ecomapp';
+const API_URL = 'https://api.capture360.ai/ecomapp';
 
 const ProductList = ({ route }) => {
   const navigation = useNavigation();
@@ -436,23 +436,24 @@ const ProductList = ({ route }) => {
               </View>
             ) : (
               <ScrollView 
-                horizontal 
-                showsHorizontalScrollIndicator={false}
-                style={styles.horizontalScroll}
+                showsVerticalScrollIndicator={false}
+                style={styles.VerticalScroll}
+                contentContainerStyle={styles.scrollContentContainer}
               >
                 {parentSubcategories.map(subcategory => (
                   <TouchableOpacity 
                     key={subcategory.id}
-                    style={styles.subcategoryItem} 
+                    style={styles.subcategoryItem1} 
                     onPress={() => handleParentSubcategorySelect(subcategory)}
                   >
-                    <View style={styles.subcategoryImageContainer}>
+                    <View style={styles.subcategoryImageContainer1}>
                       <Image 
                         source={{ uri: getSubcategoryImage(subcategory) }} 
-                        style={styles.subcategoryImage} 
+                        style={styles.subcategoryImage1} 
                       />
                     </View>
-                    <Text style={styles.subcategoryName}>{subcategory.name}</Text>
+                    <Text style={styles.subcategoryName1}>{subcategory.name}</Text>
+                    
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -807,7 +808,53 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 24,
     fontWeight: 'bold',
-  }
+  },
+  VerticalScroll: {
+    flexGrow: 1,
+    paddingHorizontal: 15,
+    paddingTop: 15,
+    backgroundColor: '#fafafa',
+  },
+  scrollContentContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  subcategoryItem1: {
+    width: '48%', // two cards per row with space between
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    alignItems: 'center',
+    paddingVertical: 15,
+    marginBottom: 15,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  subcategoryImageContainer1: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#f0f0f0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+    overflow: 'hidden',
+  },
+  subcategoryImage1: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    resizeMode: 'cover',
+  },
+  subcategoryName1: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#333',
+    textAlign: 'center',
+  },
 });
 
 export default ProductList;
