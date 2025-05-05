@@ -12,6 +12,7 @@ import {
   Alert,
   ActivityIndicator
 } from 'react-native';
+import { launchImageLibrary } from 'react-native-image-picker';
 
 // Fix API URL to be consistent throughout the code
 const API_URL = 'https://api.capture360.ai/ecomapp';
@@ -23,6 +24,7 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcate
   const [imageUrl, setImageUrl] = useState('');
   const [imageModalVisible, setImageModalVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedImage, setSelectedImage] = useState(null);
   
   // Sample image options for quick selection
   const imageOptions = [
@@ -93,32 +95,106 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcate
       setIsSubmitting(false);
     }
   };
-  
-  // Handle form submission
-  const handleSubmit = () => {
-    // Validate inputs
-    if (!name.trim()) {
-      Alert.alert('Required Field', 'Subcategory name is required');
-      return;
-    }
+
+  const handlePickImageFromGallery = () => {
+      const options = {
+        mediaType: 'photo',
+        maxWidth: 500,
+        maxHeight: 500,
+        quality: 0.7,
+      };
     
-    if (!image && !imageUrl) {
-      Alert.alert('Required Field', 'Please select or enter an image URL');
-      return;
-    }
-    
-    // Create subcategory object with data structure matching API expectations
-    const newSubcategory = {
-      name: name.trim(),
-      isActive,
-      image: image || imageUrl,
-      categoryId: category.id,
-      // Include parent subcategory id if provided
-      parentSubcategoryId: parentSubcategory ? parentSubcategory.id : null
+      launchImageLibrary(options, (response) => {
+        if (response.didCancel) {
+          console.log('User cancelled image picker');
+        } else if (response.errorCode) {
+          Alert.alert('Error', response.errorMessage);
+        } else {
+          const uri = response.assets?.[0]?.uri;
+          if (uri) {
+            setSelectedImage(uri);
+            setImageUrl(''); // Clear URL if picking from gallery
+          }
+        }
+      });
     };
     
-    // Submit to API
-    submitToApi(newSubcategory);
+    const resetForm = () => {
+    
+      setIsActive(true);
+      setImageUrl('');
+      setSelectedImage(null);
+    };
+  
+  // Handle form submission
+  const handleSubmit = async () => {
+    if (!name.trim()) {
+      Alert.alert("Error", "Please enter a subcategory name");
+      return;
+    }
+  
+    if (!selectedImage && !imageUrl) {
+      Alert.alert("Error", "Please select or provide an image URL");
+      return;
+    }
+  
+    setIsSubmitting(true);
+  
+    try {
+      // Prepare FormData
+      const formData = new FormData();
+      formData.append('name', name.trim());
+      formData.append('is_active', isActive ? 'true' : 'false');
+      formData.append('category_id', category.id);
+  
+      if (parentSubcategory) {
+        formData.append('parent_subcategory_id', parentSubcategory.id);
+      }
+  
+      if (selectedImage) {
+        const imageName = extractImageName(selectedImage);
+        formData.append('image', {
+          uri: selectedImage,
+          name: imageName,
+          type: 'image/jpeg', // Adjust the type based on your image format
+        });
+      } else if (imageUrl) {
+        const imageName = extractImageName(imageUrl);
+        formData.append('image', {
+          uri: imageUrl,
+          name: imageName,
+          type: 'image/jpeg', // Adjust the type based on your image format
+        });
+      }
+  
+      // Send the data to the API
+      const response = await fetch(`${API_URL}/subcategories/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+        body: formData,
+      });
+  
+      if (!response.ok) {
+        throw new Error(`HTTP error! Status: ${response.status}`);
+      }
+  
+      const data = await response.json();
+      Alert.alert('Success', 'Subcategory added successfully');
+      resetForm();
+      onClose();
+    } catch (error) {
+      Alert.alert("Error", "Failed to save subcategory. Please try again.");
+      console.error("Error saving subcategory:", error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const extractImageName = (uri) => {
+    if (!uri) return null;
+    return uri.split('/').pop();  // Gets the last part after the final slash
   };
   
   // Handle modal close
@@ -134,9 +210,8 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcate
   };
   
   // Handle image selection from options
-  const handleSelectImage = (selectedImage) => {
-    setImage(selectedImage.url);
-    setImageUrl('');
+  const handleSelectImage = (image) => {
+    setSelectedImage(image.url);
     setImageModalVisible(false);
   };
   
@@ -171,35 +246,35 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcate
               
               <ScrollView style={styles.formContainer}>
                 {/* Image Preview */}
-                <View style={styles.imagePreviewContainer}>
-                  {(image || imageUrl) ? (
-                    <Image 
-                      source={{ uri: image || imageUrl }} 
-                      style={styles.imagePreview}
-                      onError={() => {
-                        Alert.alert("Error", "Failed to load image. Please try another URL.");
-                        setImage(null);
-                        setImageUrl('');
-                      }}
-                    />
-                  ) : (
-                    <View style={styles.imagePlaceholder}>
-                      <Text style={styles.placeholderText}>📷</Text>
-                    </View>
-                  )}
-                </View>
+                 <View style={styles.imagePreviewContainer}>
+                   {(selectedImage || imageUrl) ? (
+                     <Image 
+                       source={{ uri: selectedImage || imageUrl }} 
+                       style={styles.imagePreview}
+                       onError={() => {
+                         Alert.alert("Error", "Failed to load image from URL. Please try another URL.");
+                         setSelectedImage(null);
+                         setImageUrl('');
+                       }}
+                     />
+                   ) : (
+                     <View style={styles.imagePlaceholder}>
+                       <Text style={styles.placeholderText}>📷</Text>
+                     </View>
+                   )}
+                 </View>
                 
                 {/* Image Selection */}
                 <View style={styles.imageButtons}>
                   <TouchableOpacity 
                     style={styles.imageButton}
-                    onPress={() => setImageModalVisible(true)}
+                    onPress={handlePickImageFromGallery}
                     disabled={isSubmitting}
                   >
                     <Text style={styles.imageButtonText}>Choose Image</Text>
                   </TouchableOpacity>
                   
-                  <Text style={styles.orText}>OR</Text>
+                  {/* <Text style={styles.orText}>OR</Text>
                   
                   <View style={styles.urlContainer}>
                     <TextInput
@@ -212,7 +287,7 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcate
                       }}
                       editable={!isSubmitting}
                     />
-                  </View>
+                  </View> */}
                 </View>
                 
                 {/* Subcategory Name */}

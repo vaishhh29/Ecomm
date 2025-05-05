@@ -80,7 +80,9 @@ const acceptOrderAPI = async (orderId,userId) => {
         // body: JSON.stringify({ someData: 'value' }),
       }
     );
-    console.log('https://api.capture360.ai/ecomapp/orders/${orderId}/acceptt/?user_id=${userId}');
+    console.log('oederId:', orderId);
+    console.log('userId:', userId);
+    console.log('response:', response);
               
     if (!response.ok) {
       const errorText = await response.text();
@@ -125,6 +127,9 @@ const OrderCard = ({
   const [isAccepting, setIsAccepting] = useState(false);
   const [isOrderAccepted, setIsOrderAccepted] = useState(order.status === 'accepted' || order.status === 'delivery' || order.status === 'store');
 
+  const { user } = useAuth(); // ✅ Use the hook at the top level of the component
+  const userId = user ? user.id : null;
+  
   // Fetch location name when component mounts
   useEffect(() => {
     const getLocationName = async () => {
@@ -202,8 +207,10 @@ const OrderCard = ({
     try {
       setIsAccepting(true);
       
+     
+
       // Call API to accept the order
-      const result = await acceptOrderAPI(order.id);
+      const result = await acceptOrderAPI(order.id,user.id);
       
       // Update local state to show order as accepted
       setIsOrderAccepted(true);

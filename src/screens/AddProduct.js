@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import Header from '../components/Header';
 import { useNavigation } from '@react-navigation/native';
+import { launchImageLibrary } from 'react-native-image-picker';
 
 // Product Card Component
 const ProductCard = ({ product, onPress, onToggleStatus }) => {
@@ -71,23 +72,19 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
   const [imageModalVisible, setImageModalVisible] = useState(false);
   const [categorySelectModalVisible, setCategorySelectModalVisible] = useState(false);
   const [subcategorySelectModalVisible, setSubcategorySelectModalVisible] = useState(false);
-
+  const [selectedImage, setSelectedImage] = useState(null);
+  
   // Get selected category object
   const selectedCategory = categories.find(c => c.id === categoryId);
   // Get available subcategories for selected category
   const availableSubcategories = selectedCategory?.subcategories || [];
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const BASE_URL = 'https://api.capture360.ai/ecomapp'; // Replace with your API URL
 
   // Sample image options for quick selection
   const imageOptions = [
-    { id: 1, url: 'https://images.unsplash.com/photo-1568702846914-96b305d2aaeb?w=500&auto=format', label: 'Apples' },
-    { id: 2, url: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=500&auto=format', label: 'Bananas' },
-    { id: 3, url: 'https://images.unsplash.com/photo-1592924357229-a41f1e32e3db?w=500&auto=format', label: 'Tomatoes' },
-    { id: 4, url: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?w=500&auto=format', label: 'Milk' },
-    { id: 5, url: 'https://images.unsplash.com/photo-1589985270826-4b7bb135bc9d?w=500&auto=format', label: 'Butter' },
-    { id: 6, url: 'https://images.unsplash.com/photo-1566478989037-eec170784d0b?w=500&auto=format', label: 'Chips' },
-    { id: 7, url: 'https://images.unsplash.com/photo-1527960471264-932f39eb5846?w=500&auto=format', label: 'Soft Drinks' },
-    { id: 8, url: 'https://images.unsplash.com/photo-1549931319-a545dcf3bc73?w=500&auto=format', label: 'Bread' }
-  ];
+   ];
 
   const resetForm = () => {
     setProductName('');
@@ -101,58 +98,121 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
     setImageUrl('');
   };
 
-  const handleSave = () => {
-    // Validate required fields
+  const handleSave = async () => {
     if (!productName.trim()) {
-      Alert.alert("Error", "Please enter a product name");
+      Alert.alert('Error', 'Please enter a product name.');
       return;
     }
-
+  
     if (!originalPrice) {
-      Alert.alert("Error", "Please enter a price");
+      Alert.alert('Error', 'Please enter the original price.');
       return;
     }
-
+  
     if (!categoryId) {
-      Alert.alert("Error", "Please select a category");
+      Alert.alert('Error', 'Please select a category.');
       return;
     }
-
-    if (!image && !imageUrl) {
-      Alert.alert("Error", "Please select or enter an image URL");
+  
+    if (!selectedImage) {
+      Alert.alert('Error', 'Please select an image.');
       return;
     }
-
-    // Find category and subcategory names for display purposes
-    const category = categories.find(c => c.id === categoryId);
-    const subcategory = category?.subcategories?.find(s => s.id === subcategoryId);
-
-    onSave({
-      id: Date.now().toString(),
-      name: productName,
-      price: parseFloat(originalPrice),
-      discountPrice: discountPrice ? parseFloat(discountPrice) : parseFloat(originalPrice),
-      description,
-      categoryId,
-      subcategoryId: subcategoryId || null,
-      categoryName: category?.name || '',
-      subcategoryName: subcategory?.name || '',
-      isActive,
-      image: image || imageUrl
-    });
-    
-    resetForm();
-    onClose();
+  
+    setIsSubmitting(true);
+  
+    try {
+      const formData = new FormData();
+      formData.append('name', productName);
+      formData.append('price', parseFloat(originalPrice)); // Ensure numeric fields are numbers
+      formData.append('discount_price', parseFloat(discountPrice) || parseFloat(originalPrice));
+      formData.append('description', description);
+      formData.append('category_id', categoryId);
+      formData.append('subcategory_id', subcategoryId || null);
+      formData.append('is_active', isActive ? 'true' : 'false');
+      formData.append('image', {
+        uri: selectedImage,
+        name: extractImageName(selectedImage),
+        type: 'image/jpeg',
+      });
+  
+      // Debugging: Log FormData fields manually
+      console.log('FormData contents:');
+      console.log('name:', productName);
+      console.log('price:', parseFloat(originalPrice));
+      console.log('discount_price:', parseFloat(discountPrice) || parseFloat(originalPrice));
+      console.log('description:', description);
+      console.log('category_id:', categoryId);
+      console.log('subcategory_id:', subcategoryId || null);
+      console.log('is_active:', isActive ? 'true' : 'false');
+      console.log('image:', {
+        uri: selectedImage,
+        name: extractImageName(selectedImage),
+        type: 'image/jpeg',
+      });
+  
+      const response = await fetch(`${BASE_URL}/products/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+        body: formData,
+      });
+  
+      if (!response.ok) {
+        const errorData = await response.json();
+        console.error('Server Error:', errorData);
+        throw new Error(`HTTP error! Status: ${response.status}`);
+      }
+  
+      const data = await response.json();
+      Alert.alert('Success', 'Product added successfully');
+      resetForm();
+      onClose();
+    } catch (error) {
+      console.error('Error saving product:', error);
+      Alert.alert('Error', error.message || 'Failed to save product. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+
+  const extractImageName = (uri) => {
+    return uri.split('/').pop().split('?')[0]; // basic extraction
+  };
+  
 
   const handleCancel = () => {
     resetForm();
     onClose();
   };
 
-  const handleSelectImage = (selectedImage) => {
-    setImage(selectedImage.url);
+  const handleSelectImage = (image) => {
+    setSelectedImage(image.url);
     setImageModalVisible(false);
+  };
+
+  const handlePickImageFromGallery = () => {
+    const options = {
+      mediaType: 'photo',
+      maxWidth: 500,
+      maxHeight: 500,
+      quality: 0.7,
+    };
+  
+    launchImageLibrary(options, (response) => {
+      if (response.didCancel) {
+        console.log('User cancelled image picker');
+      } else if (response.errorCode) {
+        Alert.alert('Error', response.errorMessage);
+      } else if (response.assets && response.assets.length > 0) {
+        const uri = response.assets[0].uri;
+        setSelectedImage(uri);
+        setImageUrl(''); // Clear URL if picking from gallery
+      } else {
+        Alert.alert('Error', 'No image selected. Please try again.');
+      }
+    });
   };
 
   const handleCategorySelect = (selectedCategory) => {
@@ -180,9 +240,9 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
             
             {/* Image Preview */}
             <View style={styles.imagePreviewContainer}>
-              {(image || imageUrl) ? (
+              {selectedImage ? (
                 <Image 
-                  source={{ uri: image || imageUrl }} 
+                  source={{ uri: selectedImage }} 
                   style={styles.imagePreview}
                   onError={() => {
                     Alert.alert("Error", "Failed to load image from URL. Please try another URL.");
@@ -201,12 +261,12 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
             <View style={styles.imageButtons}>
               <TouchableOpacity 
                 style={styles.imageButton}
-                onPress={() => setImageModalVisible(true)}
+                onPress={handlePickImageFromGallery}
               >
                 <Text style={styles.imageButtonText}>Choose Image</Text>
               </TouchableOpacity>
               
-              <Text style={styles.orText}>OR</Text>
+              {/* <Text style={styles.orText}>OR</Text>
               
               <View style={styles.urlContainer}>
                 <TextInput
@@ -218,8 +278,8 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
                     if (text) setImage(null);
                   }}
                 />
-              </View>
-            </View>
+              </View>*/}
+              </View> 
             
             <TextInput
               style={styles.input}

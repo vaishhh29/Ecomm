@@ -15,6 +15,8 @@ import {
 } from 'react-native';
 import Header from '../components/Header';
 import { useNavigation } from '@react-navigation/native';
+import { launchImageLibrary } from 'react-native-image-picker';
+
 
 const BASE_URL = 'https://api.capture360.ai/ecomapp';
 const DEFAULT_IMAGE = 'https://via.placeholder.com/150';
@@ -86,25 +88,62 @@ const AddCategoryModal = ({ visible, onClose, onSave }) => {
     setSelectedImage(null);
   };
 
+  const extractImageName = (uri) => {
+    if (!uri) return null;
+    return uri.split('/').pop();  // Gets the last part after the final slash
+  };
+  
+
   const handleSave = async () => {
     if (!categoryName.trim()) {
       Alert.alert("Error", "Please enter a category name");
       return;
     }
-
+  
+    if (!selectedImage && !imageUrl) {
+      Alert.alert("Error", "Please select or provide an image URL");
+      return;
+    }
+  
     setIsSubmitting(true);
-    
+  
     try {
-      // Prepare the data according to the API structure
-      const categoryData = {
-        name: categoryName,
-        is_active: isActive,
-        image: selectedImage || imageUrl || null
-      };
-      
-      // Call the onSave function which will handle the API request
-      await onSave(categoryData);
-      
+      // Prepare FormData
+      const formData = new FormData();
+      formData.append('name', categoryName);
+      formData.append('is_active', isActive ? 'true' : 'false');
+  
+      if (selectedImage) {
+        const imageName = extractImageName(selectedImage);
+        formData.append('image', {
+          uri: selectedImage,
+          name: imageName,
+          type: 'image/jpeg', // Adjust the type based on your image format
+        });
+      } else if (imageUrl) {
+        const imageName = extractImageName(imageUrl);
+        formData.append('image', {
+          uri: imageUrl,
+          name: imageName,
+          type: 'image/jpeg', // Adjust the type based on your image format
+        });
+      }
+  
+      // Send the data to the API
+      const response = await fetch(`${BASE_URL}/categories/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+        body: formData,
+      });
+  
+      if (!response.ok) {
+        throw new Error(`HTTP error! Status: ${response.status}`);
+      }
+  
+      const data = await response.json();
+      Alert.alert('Success', 'Category added successfully');
       resetForm();
       onClose();
     } catch (error) {
@@ -124,6 +163,30 @@ const AddCategoryModal = ({ visible, onClose, onSave }) => {
     setSelectedImage(image.url);
     setImageModalVisible(false);
   };
+
+  const handlePickImageFromGallery = () => {
+    const options = {
+      mediaType: 'photo',
+      maxWidth: 500,
+      maxHeight: 500,
+      quality: 0.7,
+    };
+  
+    launchImageLibrary(options, (response) => {
+      if (response.didCancel) {
+        console.log('User cancelled image picker');
+      } else if (response.errorCode) {
+        Alert.alert('Error', response.errorMessage);
+      } else {
+        const uri = response.assets?.[0]?.uri;
+        if (uri) {
+          setSelectedImage(uri);
+          setImageUrl(''); // Clear URL if picking from gallery
+        }
+      }
+    });
+  };
+  
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -163,12 +226,12 @@ const AddCategoryModal = ({ visible, onClose, onSave }) => {
           <View style={styles.imageButtons}>
             <TouchableOpacity 
               style={styles.imageButton}
-              onPress={() => setImageModalVisible(true)}
+              onPress={handlePickImageFromGallery}
             >
               <Text style={styles.imageButtonText}>Choose Image</Text>
             </TouchableOpacity>
             
-            <Text style={styles.orText}>OR</Text>
+            {/* <Text style={styles.orText}>OR</Text>
             
             <View style={styles.urlContainer}>
               <TextInput
@@ -181,7 +244,7 @@ const AddCategoryModal = ({ visible, onClose, onSave }) => {
                   if (text) setSelectedImage(null);
                 }}
               />
-            </View>
+            </View> */}
           </View>
           
           <TextInput
@@ -318,45 +381,37 @@ const AddCategory = ({ route }) => {
   };
 
   const handleAddCategory = async (newCategory) => {
-    try {
-      setLoading(true); // Show loading state
-      
-      // Create category data object in the format the API expects
-      const categoryData = {
-        name: newCategory.name,
-        image: newCategory.image,
-        is_active: newCategory.is_active
-      };
-      
-      // Make API request to add the category
-      const response = await fetch(`${BASE_URL}/categories/`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(categoryData)
-      });
-      
-      if (!response.ok) {
-        throw new Error(`HTTP error! Status: ${response.status}`);
-      }
-      
-      // Get the response data which should include the ID assigned by the server
-      const data = await response.json();
-      
-      // Update the local state with the new category data from the server
-      setCategories([...categories, data]);
-      
-      // Show success message
-      Alert.alert('Success', 'Category added successfully');
-      
-    } catch (err) {
-      console.error('Error adding category:', err);
-      Alert.alert('Error', 'Failed to add category. Please try again.');
-    } finally {
-      setLoading(false);
+  try {
+    setLoading(true); // Show loading state
+
+    console.log("🚀 Sending this category to API:", newCategory);
+
+    const response = await fetch(`${BASE_URL}/categories/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(newCategory)
+    });
+
+    const responseText = await response.text();
+    console.log("📩 API Response:", responseText);
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! Status: ${response.status}`);
     }
-  };
+
+    const data = JSON.parse(responseText);
+    setCategories([...categories, data]);
+    Alert.alert('Success', 'Category added successfully');
+  } catch (err) {
+    console.error('❌ Error adding category:', err);
+    Alert.alert('Error', 'Failed to add category. Please try again.');
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   const handleCategorySelect = (category) => {
     // Navigate to product list screen with the selected category

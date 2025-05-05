@@ -20,8 +20,8 @@ const Sidebar = (props) => {
     { name: 'ProfileScreen', label: 'Profile', icon: '👤' },
     { name: 'DashboardScreen', label: 'Dashboard', icon: '📊' },
     { name: 'AddCategory', label: 'Categories', icon: '📁' },
-    // { name: 'AddProduct', label: 'Products', icon: '📦' },
-    // { name: 'AddStock', label: 'Stock', icon: '🏬' },
+    { name: 'AddProduct', label: 'Products', icon: '📦' },
+    { name: 'AddStock', label: 'Stock', icon: '🏬' },
     { name: 'History', label: 'History', icon: '📜' },
     { name: 'Logout', label: 'Logout', icon: '🚪' }
   ];

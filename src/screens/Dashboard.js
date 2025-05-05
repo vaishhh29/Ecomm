@@ -41,7 +41,8 @@ const Dashboard = ({ navigation }) => {
     setIsLoading(true);
     try {
       const response = await fetch(
-        'https://api.capture360.ai/ecomapp/get_all_order_items/'
+        'https://api.capture360.ai/ecomapp/get_all_order_items/',
+        // 'https://api.capture360.ai/ecomapp/get-orders-by-shopkeeper/?mobile={userMobile}',
       );
       
       if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
@@ -334,8 +335,13 @@ const Dashboard = ({ navigation }) => {
       'store': 5, 'completed': 6, 'cancelled': 7
     };
     return [...ordersToSort].sort((a, b) => {
-      return statusPriority[a.status] - statusPriority[b.status];
+      const statusDiff = statusPriority[a.status] - statusPriority[b.status];
+      if (statusDiff !== 0) return statusDiff;
+  
+      // Same status: sort by createdAt (descending)
+      return new Date(b.createdAt) - new Date(a.createdAt);
     });
+
   };
 
   const sortedFilteredOrders = getSortedOrders(filteredOrders);
