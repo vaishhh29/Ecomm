@@ -40,7 +40,7 @@ const ProductList = ({ route }) => {
   const [parentSubcategoriesError, setParentSubcategoriesError] = useState(null);
   const [childSubcategoriesError, setChildSubcategoriesError] = useState(null);
   const [productsError, setProductsError] = useState(null);
-  
+  const DEFAULT_IMAGE = 'https://via.placeholder.com/150'; // Default image URL
   // Debug logging for route params
   useEffect(() => {
     console.log("Route params received:", route.params);
@@ -313,18 +313,16 @@ const ProductList = ({ route }) => {
     }
   };
 
-  // Default subcategory image fallback
   const getSubcategoryImage = (subcategory) => {
-    if (!subcategory.image) return 'https://via.placeholder.com/60?text=' + encodeURIComponent(subcategory.name);
-    
-    if (subcategory.image.startsWith('/media')) {
-      // Fix API URL to be consistent
-      return `${API_URL}${subcategory.image}`;
-    }
-    
-    return subcategory.image;
+    const imageUrl = subcategory.image
+      ? (subcategory.image.startsWith('/media') 
+          ? `https://api.capture360.ai${subcategory.image}` 
+          : subcategory.image)
+      : DEFAULT_IMAGE;
+  
+    return imageUrl;
   };
-
+  
   if (loading) {
     return (
       <View style={styles.container}>

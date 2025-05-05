@@ -10,7 +10,8 @@ import {
   Modal,
   Image,
   Alert,
-  ActivityIndicator
+  ActivityIndicator,
+  RefreshControl
 } from 'react-native';
 import Header from '../components/Header';
 import { useNavigation } from '@react-navigation/native';
@@ -124,6 +125,10 @@ const AddCategoryModal = ({ visible, onClose, onSave }) => {
     setImageModalVisible(false);
   };
 
+  const handleRefresh = () => {
+    setRefreshing(true);
+    fatchCategories();
+  }
   return (
     <Modal
       visible={visible}

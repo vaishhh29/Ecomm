@@ -18,7 +18,7 @@ const AnimatedButton = ({ style, textStyle, onPress, children }) => {
   const [fadeAnim] = useState(new Animated.Value(1));
   const navigation = useNavigation();
   const { user } = useAuth(); // Assuming you have a userId in your AuthContext
-  const userId = user ? user.user_id : null; // Get user ID from context
+  const userId = user ? user.id : null; // Get user ID from context
 
   useEffect(() => {
     // Create a blinking animation sequence
@@ -80,7 +80,8 @@ const acceptOrderAPI = async (orderId,userId) => {
         // body: JSON.stringify({ someData: 'value' }),
       }
     );
-    
+    console.log('https://api.capture360.ai/ecomapp/orders/${orderId}/acceptt/?user_id=${userId}');
+              
     if (!response.ok) {
       const errorText = await response.text();
       throw new Error(`HTTP error! Status: ${response.status}, Message: ${errorText}`);

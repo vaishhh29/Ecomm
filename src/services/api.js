@@ -1,5 +1,5 @@
 // Base URL for all API requests
-const BASE_URL = 'https://api.example.com';
+const BASE_URL = 'https://api.capture360.ai';
   
 // Headers for authentication
 const getHeaders = (token) => {
