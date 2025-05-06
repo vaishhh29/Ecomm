@@ -40,6 +40,9 @@ const ProductList = ({ route }) => {
   const [parentSubcategoriesError, setParentSubcategoriesError] = useState(null);
   const [childSubcategoriesError, setChildSubcategoriesError] = useState(null);
   const [productsError, setProductsError] = useState(null);
+  const [childSubcategoryImages, setChildSubcategoryImages] = useState({});
+
+  
   const DEFAULT_IMAGE = 'https://via.placeholder.com/150'; // Default image URL
   // Debug logging for route params
   useEffect(() => {
@@ -121,7 +124,24 @@ const ProductList = ({ route }) => {
     
     fetchParentSubcategories();
   }, [category]);
+
+  const fetchChildSubcategoryImage = async (subcategoryId) => {
+    try {
+      const response = await fetch(`${API_URL}/products/${subcategoryId}/images/`);
+      if (!response.ok) throw new Error(`Failed to fetch image for subcategory ${subcategoryId}`);
   
+      const data = await response.json();
+      // Assume your API returns an array of images — update if the structure is different
+      if (Array.isArray(data) && data.length > 0) {
+        return data[0].image?.startsWith('/media') 
+          ? `https://api.capture360.ai${data[0].image}`
+          : data[0].image;
+      }
+    } catch (err) {
+      console.warn(err.message);
+    }
+    return DEFAULT_IMAGE;
+  };
   // Fetch child subcategories when a parent subcategory is selected
   useEffect(() => {
     const fetchChildSubcategories = async () => {
@@ -129,31 +149,37 @@ const ProductList = ({ route }) => {
         setChildSubcategories([]);
         return;
       }
-      
+  
       try {
         setChildSubcategoriesLoading(true);
-        // Fix API URL to be consistent
-        console.log(category.id)
         const response = await fetch(`${API_URL}/subcategories/?category_id=${category.id}&parent_subcategory_id=${selectedParentSubcategory.id}`);
-        
+  
         if (!response.ok) {
           throw new Error(`HTTP error! Status: ${response.status}`);
         }
-        
+  
         const data = await response.json();
         console.log(`Fetched child subcategories for parent ${selectedParentSubcategory.id}:`, data);
-        
-        // Transform API data to match our app structure
-        const transformedChildSubcategories = data.map(sub => ({
-          id: sub.id.toString(),
-          name: sub.name,
-          categoryId: sub.category_id.toString(),
-          isActive: sub.is_active,
-          image: sub.image,
-          parentSubcategoryId: sub.parent_subcategory_id ? sub.parent_subcategory_id.toString() : null,
-          parentSubcategory: sub.parent_subcategory
-        }));
-        
+  
+        // Transform API data to include valid image URLs
+        const transformedChildSubcategories = data.map(sub => {
+          const imageUrl = sub.image
+            ? (sub.image.startsWith('/media') 
+                ? `https://api.capture360.ai${sub.image}` 
+                : sub.image)
+            : DEFAULT_IMAGE; // Use fallback if no image is provided
+  
+          return {
+            id: sub.id.toString(),
+            name: sub.name,
+            categoryId: sub.category_id.toString(),
+            isActive: sub.is_active,
+            image: imageUrl, // Ensure the image URL is valid
+            parentSubcategoryId: sub.parent_subcategory_id ? sub.parent_subcategory_id.toString() : null,
+            parentSubcategory: sub.parent_subcategory
+          };
+        });
+  
         setChildSubcategories(transformedChildSubcategories);
         setChildSubcategoriesError(null);
       } catch (err) {
@@ -163,7 +189,7 @@ const ProductList = ({ route }) => {
         setChildSubcategoriesLoading(false);
       }
     };
-    
+  
     fetchChildSubcategories();
   }, [selectedParentSubcategory]);
   
@@ -190,8 +216,24 @@ const ProductList = ({ route }) => {
         const data = await response.json();
         console.log(`Fetched products for category ${category.id}, subcategory ${selectedSubcategory.id}:`, data);
         
-        // Transform API data to match our app structure - Added null checks for each property
-        const transformedProducts = data.map(prod => ({
+        // Fetch images for each product
+    const transformedProducts = await Promise.all(
+      data.map(async (prod) => {
+        let imageUrl = prod.image; // Default image URL
+        if (!imageUrl) {
+          // Fetch product images from the API
+          const imageResponse = await fetch(`${API_URL}/products/${prod.id}/images/`);
+          if (imageResponse.ok) {
+            const imageData = await imageResponse.json();
+            if (Array.isArray(imageData) && imageData.length > 0) {
+              imageUrl = imageData[0].image.startsWith('/media')
+                ? `https://api.capture360.ai${imageData[0].image}`
+                : imageData[0].image;
+            }
+          }
+        }
+
+        return {
           id: prod.id ? prod.id.toString() : "",
           name: prod.name || "",
           categoryId: prod.category_id ? prod.category_id.toString() : "",
@@ -199,9 +241,12 @@ const ProductList = ({ route }) => {
           isActive: Boolean(prod.is_active),
           price: prod.price || 0,
           discountPrice: prod.discount_price || 0,
-          image: prod.image || null
-        }));
-        
+          image: imageUrl || DEFAULT_IMAGE, // Use fallback if no image is found
+        };
+      })
+    );
+
+        console.log("Transformed products:", transformedProducts);
         setProducts(transformedProducts);
         setProductsError(null);
       } catch (err) {
@@ -322,6 +367,18 @@ const ProductList = ({ route }) => {
   
     return imageUrl;
   };
+
+  const getChildSubcategoryImage = (childSubcategory) => {
+    const imageUrl = childSubcategory.image
+      ? (childSubcategory.image.startsWith('/media') 
+          ? `https://api.capture360.ai${childSubcategory.image}` 
+          : childSubcategory.image)
+      : `https://api.capture360.ai/ecomapp/products/${childSubcategory.id}/images/`; // Fallback
+  
+    console.log("Child Subcategory Image URL:", imageUrl); // Debugging
+  return imageUrl;
+  };
+  
   
   if (loading) {
     return (
@@ -506,10 +563,12 @@ const ProductList = ({ route }) => {
                     onPress={() => handleChildSubcategorySelect(subcategory)}
                   >
                     <View style={styles.subcategoryImageContainer}>
-                      <Image 
-                        source={{ uri: getSubcategoryImage(subcategory) }} 
-                        style={styles.subcategoryImage} 
-                      />
+                    <Image 
+                       source={{ uri: subcategory.image }} 
+                       style={styles.subcategoryImage} 
+                       onLoad={() => console.log("Image Loaded Successfully:", subcategory.image)}
+                       onError={(error) => console.log("Image Load Error:", error.nativeEvent.error)} // Log errors if the image fails to load
+                     />
                     </View>
                     <Text style={[
                       styles.subcategoryName,

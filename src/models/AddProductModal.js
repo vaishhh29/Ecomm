@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
+  
   StyleSheet,
   TextInput,
   TouchableOpacity,
@@ -13,6 +14,7 @@ import {
   Alert,
   ActivityIndicator
 } from 'react-native';
+import { launchImageLibrary } from 'react-native-image-picker';
 
 // Fix API URL to be consistent throughout the code
 const API_URL = 'https://api.capture360.ai/ecomapp';
@@ -32,6 +34,7 @@ const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory
   const [categoryModalVisible, setCategoryModalVisible] = useState(false);
   const [parentSubcategoryModalVisible, setParentSubcategoryModalVisible] = useState(false);
   const [subcategoryModalVisible, setSubcategoryModalVisible] = useState(false);
+  const [selectedImage, setSelectedImage] = useState(null);
 
   // States for API data
   const [parentSubcategories, setParentSubcategories] = useState([]);
@@ -43,15 +46,7 @@ const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory
 
   // Sample image options for quick selection
   const imageOptions = [
-    { id: 1, url: 'https://images.unsplash.com/photo-1568702846914-96b305d2aaeb?w=500&auto=format', label: 'Apples' },
-    { id: 2, url: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=500&auto=format', label: 'Bananas' },
-    { id: 3, url: 'https://images.unsplash.com/photo-1592924357229-a41f1e32e3db?w=500&auto=format', label: 'Tomatoes' },
-    { id: 4, url: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?w=500&auto=format', label: 'Milk' },
-    { id: 5, url: 'https://images.unsplash.com/photo-1589985270826-4b7bb135bc9d?w=500&auto=format', label: 'Butter' },
-    { id: 6, url: 'https://images.unsplash.com/photo-1566478989037-eec170784d0b?w=500&auto=format', label: 'Chips' },
-    { id: 7, url: 'https://images.unsplash.com/photo-1527960471264-932f39eb5846?w=500&auto=format', label: 'Soft Drinks' },
-    { id: 8, url: 'https://images.unsplash.com/photo-1549931319-a545dcf3bc73?w=500&auto=format', label: 'Bread' }
-  ];
+   ];
 
   // Reset form when modal is closed or opened
   useEffect(() => {
@@ -125,6 +120,30 @@ const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory
       setLoadingParentSubcategories(false);
     }
   };
+
+  const handlePickImageFromGallery = () => {
+    const options = {
+      mediaType: 'photo',
+      maxWidth: 500,
+      maxHeight: 500,
+      quality: 0.7,
+    };
+  
+    launchImageLibrary(options, (response) => {
+      if (response.didCancel) {
+        console.log('User cancelled image picker');
+      } else if (response.errorCode) {
+        Alert.alert('Error', response.errorMessage);
+      } else {
+        const uri = response.assets?.[0]?.uri;
+        if (uri) {
+          setImage(uri); // ✅ this sets the image that your UI expects
+          setImageUrl(''); // Clear URL if picking from gallery
+        }
+      }
+    });
+  };
+  
 
   // Fetch child subcategories from API
   const fetchChildSubcategories = async (categoryId, parentSubcategoryId) => {
@@ -316,12 +335,12 @@ const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory
             <View style={styles.imageButtons}>
               <TouchableOpacity 
                 style={styles.imageButton}
-                onPress={() => setImageModalVisible(true)}
+                onPress={handlePickImageFromGallery}
               >
                 <Text style={styles.imageButtonText}>Choose Image</Text>
               </TouchableOpacity>
               
-              <Text style={styles.orText}>OR</Text>
+              {/* <Text style={styles.orText}>OR</Text>
               
               <View style={styles.urlContainer}>
                 <TextInput
@@ -333,7 +352,7 @@ const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory
                     if (text) setImage(null);
                   }}
                 />
-              </View>
+              </View> */}
             </View>
             
             <TextInput

@@ -19,24 +19,35 @@ const ProductCard = ({ product }) => {
     const fetchProductDetails = async () => {
       try {
         setLoading(true);
-        const response = await fetch(`https://api.capture360.ai/ecomapp/products/${product.id}/`);
-        
-        if (!response.ok) {
-          throw new Error('Failed to fetch product details');
+        const [productRes, imagesRes] = await Promise.all([
+          fetch(`https://api.capture360.ai/ecomapp/products/${product.id}/`),
+          fetch(`https://api.capture360.ai/ecomapp/products/${product.id}/images/`)
+        ]);
+  
+        if (!productRes.ok || !imagesRes.ok) {
+          throw new Error('Failed to fetch product data or images');
         }
-        
-        const data = await response.json();
-        setProductDetails(data);
+  
+        const productData = await productRes.json();
+        const imagesData = await imagesRes.json();
+  
+        // Assign image to productData if images are available
+        if (imagesData.length > 0) {
+          productData.image = `https://api.capture360.ai${imagesData[0].image}`;
+        }
+  
+        setProductDetails(productData);
       } catch (err) {
         setError(err.message);
-        console.error('Error fetching product details:', err);
+        console.error('Error fetching product details or images:', err);
       } finally {
         setLoading(false);
       }
     };
-    
+  
     fetchProductDetails();
   }, [product.id]);
+  
   
   const handleProductPress = () => {
     // Navigate to the product variations screen with the product data
