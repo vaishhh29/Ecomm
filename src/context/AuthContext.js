@@ -195,7 +195,7 @@ export const AuthProvider = ({ children }) => {
     if (!tokens.refresh) return false;
     
     try {
-      const response = await fetch('https://1291-106-200-11-198.ngrok-free.app/ecomapp/token/refresh/', {
+      const response = await fetch('https://api.capture360.ai/ecomapp/token/refresh/', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -15,6 +15,8 @@ import { useNavigation } from '@react-navigation/native';
 import ProductCard from '../components/ProductCard';
 import AddProductModal from '../models/AddProductModal';
 import AddSubcategoryModal from '../models/AddSubcategoryModal';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '../context/AuthContext';
 
 // Fix API URL to be consistent throughout the code
 const API_URL = 'https://api.capture360.ai/ecomapp';
@@ -41,14 +43,69 @@ const ProductList = ({ route }) => {
   const [childSubcategoriesError, setChildSubcategoriesError] = useState(null);
   const [productsError, setProductsError] = useState(null);
   const [childSubcategoryImages, setChildSubcategoryImages] = useState({});
+  const { user, loading: authLoading } = useAuth();
 
+  console.log("User from AuthContext:", user); // Debugging log
   
   const DEFAULT_IMAGE = 'https://via.placeholder.com/150'; // Default image URL
+  const API_URL_PRO = 'https://api.capture360.ai/ecomapp/profiles/';
+
   // Debug logging for route params
   useEffect(() => {
     console.log("Route params received:", route.params);
     console.log("Current category:", category);
   }, [route.params, category]);
+
+  useEffect(() => {
+    if (!authLoading) {
+      fetchUserProfile();
+    }
+  }, [authLoading]);
+  
+  const fetchUserProfile = async () => {
+    try {
+      if (!user || !user.id) {
+        console.log('User not authenticated.');
+        return;
+      }
+  
+      console.log('Logged-in user ID:', user.id);
+  
+      const response = await fetch(`${API_URL}/profiles/`);
+      const profiles = await response.json();
+  
+      if (!Array.isArray(profiles)) {
+        console.error('Invalid profile data received');
+        return;
+      }
+  
+      console.log('All Profiles:', profiles);
+  
+      // Option A: Match by user ID if backend includes user in profile
+      let matchedProfile = profiles.find(profile => profile.user?.id === user.id);
+  
+      // Option B (fallback): Match by phone number or email
+      if (!matchedProfile) {
+        matchedProfile = profiles.find(
+          profile =>
+            profile.phone_number === user.mobile ||
+            profile.email === user.username
+        );
+      }
+  
+      if (matchedProfile) {
+        console.log('Matched Profile:', matchedProfile);
+  
+        // Now you can access matchedProfile.shop or matchedProfile.shop_id here
+        // and store them in state if needed for later (e.g., when adding a product)
+      } else {
+        console.log('No matching profile found for user.');
+      }
+    } catch (error) {
+      console.error('Error fetching user profile:', error);
+    }
+  };
+  
   
   // Fetch categories from the API
   useEffect(() => {
@@ -83,7 +140,23 @@ const ProductList = ({ route }) => {
     
     fetchCategories();
   }, []);
+
+  const fetchProfileData = async () => {
+    try {
+      const response = await fetch(API_URL_PRO);
+      const data = await response.json(); // parse JSON response
+      console.log("Profile Data:", data); // Debugging log
+    } catch (error) {
+      console.error("Error fetching profile data:", error);
+    }
+  };
   
+  // Call the function somewhere in your component, e.g. inside useEffect
+  useEffect(() => {
+    fetchProfileData();
+  }, []);
+  
+
   // Fetch parent subcategories (parent_subcategory_id is null)
   useEffect(() => {
     const fetchParentSubcategories = async () => {
@@ -195,71 +268,75 @@ const ProductList = ({ route }) => {
   
   // Fetch products based on selected subcategory - FIXED VERSION
   useEffect(() => {
-    const fetchProducts = async () => {
-      if (!category || !category.id || !selectedSubcategory) {
-        setProducts([]);
-        return;
+  const fetchProducts = async () => {
+    if (!category || !category.id) {
+      setProducts([]);
+      return;
+    }
+
+    try {
+      setProductsLoading(true);
+      // Fetch products for the selected category or subcategory
+      const url = selectedSubcategory
+        ? `${API_URL}/products/?category_id=${category.id}&subcategory_id=${selectedSubcategory.id}`
+        : selectedParentSubcategory
+        ? `${API_URL}/products/?category_id=${category.id}&parent_subcategory_id=${selectedParentSubcategory.id}`
+        : `${API_URL}/products/?category_id=${category.id}`;
+      console.log("Fetching products with URL:", url);
+
+      const response = await fetch(url);
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! Status: ${response.status}`);
       }
-      
-      try {
-        setProductsLoading(true);
-        // Fix API URL to be consistent and ensure we're using the correct category ID
-        let url = `${API_URL}/products/?category_id=${category.id}&subcategory_id=${selectedSubcategory.id}`;
-        console.log("Fetching products with URL:", url);
-        
-        const response = await fetch(url);
-        
-        if (!response.ok) {
-          throw new Error(`HTTP error! Status: ${response.status}`);
-        }
-        
-        const data = await response.json();
-        console.log(`Fetched products for category ${category.id}, subcategory ${selectedSubcategory.id}:`, data);
-        
-        // Fetch images for each product
-    const transformedProducts = await Promise.all(
-      data.map(async (prod) => {
-        let imageUrl = prod.image; // Default image URL
-        if (!imageUrl) {
-          // Fetch product images from the API
-          const imageResponse = await fetch(`${API_URL}/products/${prod.id}/images/`);
-          if (imageResponse.ok) {
-            const imageData = await imageResponse.json();
-            if (Array.isArray(imageData) && imageData.length > 0) {
-              imageUrl = imageData[0].image.startsWith('/media')
-                ? `https://api.capture360.ai${imageData[0].image}`
-                : imageData[0].image;
+
+      const data = await response.json();
+      console.log(`Fetched products for category ${category.id}:`, data);
+
+      // Transform the product data
+      const transformedProducts = await Promise.all(
+        data.map(async (prod) => {
+          let imageUrl = prod.image; // Default image URL
+          if (!imageUrl) {
+            // Fetch product images from the API
+            const imageResponse = await fetch(`${API_URL}/products/${prod.id}/images/`);
+            if (imageResponse.ok) {
+              const imageData = await imageResponse.json();
+              if (Array.isArray(imageData) && imageData.length > 0) {
+                imageUrl = imageData[0].image.startsWith('/media')
+                  ? `https://api.capture360.ai${imageData[0].image}`
+                  : imageData[0].image;
+              }
             }
           }
-        }
 
-        return {
-          id: prod.id ? prod.id.toString() : "",
-          name: prod.name || "",
-          categoryId: prod.category_id ? prod.category_id.toString() : "",
-          subcategoryId: prod.subcategory_id ? prod.subcategory_id.toString() : null,
-          isActive: Boolean(prod.is_active),
-          price: prod.price || 0,
-          discountPrice: prod.discount_price || 0,
-          image: imageUrl || DEFAULT_IMAGE, // Use fallback if no image is found
-        };
-      })
-    );
+          return {
+            id: prod.id ? prod.id.toString() : "",
+            name: prod.name || "",
+            categoryId: prod.category_id ? prod.category_id.toString() : "",
+            subcategoryId: prod.subcategory_id ? prod.subcategory_id.toString() : null,
+            isActive: Boolean(prod.is_active),
+            price: prod.price || 0,
+            discountPrice: prod.discount_price || 0,
+            image: imageUrl || DEFAULT_IMAGE, // Use fallback if no image is found
+          };
+        })
+      );
 
-        console.log("Transformed products:", transformedProducts);
-        setProducts(transformedProducts);
-        setProductsError(null);
-      } catch (err) {
-        console.error('Error fetching products:', err);
-        setProductsError('Failed to load products. Please try again later.');
-      } finally {
-        setProductsLoading(false);
-      }
-    };
-    
-    fetchProducts();
-  }, [category, selectedSubcategory]);
-  
+      console.log("Transformed products:", transformedProducts);
+      setProducts(transformedProducts);
+      setProductsError(null);
+    } catch (err) {
+      console.error('Error fetching products:', err);
+      setProductsError('Failed to load products. Please try again later.');
+    } finally {
+      setProductsLoading(false);
+    }
+  };
+
+  fetchProducts();
+}, [category, selectedParentSubcategory, selectedSubcategory]);
+
   // Handle parent subcategory selection
   const handleParentSubcategorySelect = (subcategory) => {
     console.log("Selected parent subcategory:", subcategory);
@@ -311,22 +388,77 @@ const ProductList = ({ route }) => {
   // Function to add a new product
   const handleAddProduct = async (newProduct) => {
     try {
+      if (!user || !user.id) {
+        throw new Error('User not authenticated.');
+      }
+  
+      // Step 1: Fetch all profiles
+      const profileResponse = await fetch(`${API_URL}/profiles/`);
+      const profiles = await profileResponse.json();
+      console.log('All Profiles:', profiles);
+  
+      if (!Array.isArray(profiles)) {
+        throw new Error('Invalid profile data received from server.');
+      }
+  
+      // ✅ Step 2: Match user based on phone number or email
+      const userProfile = profiles.find(
+        profile =>
+          profile.phone_number === user.mobile ||
+          profile.email === user.username
+      );
+  
+      console.log('Matched Profile:', userProfile);
+  
+      if (!userProfile) {
+        throw new Error('No matching profile found for the authenticated user.');
+      }
+  
+      const { shop_name: shop, id: shop_id } = userProfile;
+  
+      if (!shop || !shop_id) {
+        throw new Error('Shop data missing in user profile.');
+      }
+  
+      // Step 3: Build product object
       const productId = `prod_${Date.now()}`;
-      
       const productToAdd = {
         ...newProduct,
         id: productId,
-        categoryId: category.id,
-        subcategoryId: selectedSubcategory.id || null
+        shop,
+        shop_id,
+        category_write: category.id,
+        subcategory_write: selectedSubcategory ? selectedSubcategory.id : null,
+        is_active: true,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
       };
-      
-      setProducts([...products, productToAdd]);
-      
-      // In real implementation, add to server
-      // Add API call here to add product to server
+  
+      console.log('Product to Add:', productToAdd);
+  
+      // Step 4: Send product to the server
+      const response = await fetch(`${API_URL}/products/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(productToAdd),
+      });
+  
+      const responseData = await response.json();
+      console.log('Server Response:', responseData);
+  
+      if (!response.ok) {
+        throw new Error(`Failed to add product: ${responseData.message || response.statusText}`);
+      }
+  
+      // Step 5: Update local list
+      setProducts((prevProducts) => [...prevProducts, productToAdd]);
+      Alert.alert('Success', 'Product added successfully!');
+  
     } catch (err) {
       console.error('Error adding product:', err);
-      Alert.alert('Error', 'Failed to add product');
+      Alert.alert('Error', err.message || 'Failed to add product');
     }
   };
   
@@ -476,6 +608,7 @@ const ProductList = ({ route }) => {
               </TouchableOpacity>
             </View>
             
+            
             {parentSubcategoriesLoading ? (
               <View style={styles.loadingContainer}>
                 <ActivityIndicator size="small" color="#2e8b57" />
@@ -492,28 +625,78 @@ const ProductList = ({ route }) => {
             ) : (
               <ScrollView 
                 showsVerticalScrollIndicator={false}
-                style={styles.VerticalScroll}
+                style={styles.horizontalScroll}
                 contentContainerStyle={styles.scrollContentContainer}
               >
-                {parentSubcategories.map(subcategory => (
-                  <TouchableOpacity 
-                    key={subcategory.id}
-                    style={styles.subcategoryItem1} 
-                    onPress={() => handleParentSubcategorySelect(subcategory)}
-                  >
-                    <View style={styles.subcategoryImageContainer1}>
-                      <Image 
-                        source={{ uri: getSubcategoryImage(subcategory) }} 
-                        style={styles.subcategoryImage1} 
-                      />
-                    </View>
-                    <Text style={styles.subcategoryName1}>{subcategory.name}</Text>
-                    
-                  </TouchableOpacity>
-                ))}
+                 {parentSubcategories.map((subcategory) => (
+                    <TouchableOpacity
+                      key={subcategory.id}
+                      style={styles.subcategoryItem}
+                      onPress={() => handleParentSubcategorySelect(subcategory)}
+                    >
+                      <View style={styles.subcategoryImageContainer}>
+                        <Image
+                          source={{ uri: getSubcategoryImage(subcategory) }}
+                          style={styles.subcategoryImage}
+                        />
+                      </View>
+                      <Text style={styles.subcategoryName}>{subcategory.name}</Text>
+                    </TouchableOpacity>
+                  ))}                
               </ScrollView>
             )}
+            {/* Product List Section */}
+<View style={styles.productsSection}>
+  <View style={styles.sectionHeader}>
+    <Text style={styles.sectionTitle}>Products</Text>
+    <TouchableOpacity
+      style={styles.addButton}
+      onPress={() => setAddProductModalVisible(true)} // Open Add Product Modal
+    >
+      <Text style={styles.addButtonText}>+ Add</Text>
+    </TouchableOpacity>
+  </View>
+
+  {productsLoading ? (
+    <View style={styles.loadingContainer}>
+      <ActivityIndicator size="large" color="#2e8b57" />
+      <Text style={styles.loadingText}>Loading products...</Text>
+    </View>
+  ) : productsError ? (
+    <View style={styles.errorContainer}>
+      <Text style={styles.errorText}>{productsError}</Text>
+    </View>
+  ) : products.length === 0 ? (
+    <View style={styles.emptyStateContainer}>
+      <Text style={styles.emptyStateText}>
+        No products available for {currentCategory.name}
+      </Text>
+    </View>
+  ) : (
+    <ScrollView
+      style={styles.verticalScroll} // Add vertical scrolling for products
+      contentContainerStyle={styles.scrollContentContainer}
+    >
+      {products.map((product) => (
+        <TouchableOpacity
+          key={product.id}
+          style={styles.subcategoryItem1} // Use provided styles for product items
+          onPress={() => handleProductSelect(product)}
+        >
+          <View style={styles.subcategoryImageContainer1}>
+            <Image
+              source={{ uri: product.image }}
+              style={styles.subcategoryImage1}
+            />
           </View>
+          <Text style={styles.subcategoryName1}>{product.name}</Text>
+        </TouchableOpacity>
+      ))}
+    </ScrollView>
+  )}
+</View>
+          </View>
+          
         )}
         
         {/* Child Subcategories Section - Only show when parent subcategory is selected */}
@@ -621,6 +804,8 @@ const ProductList = ({ route }) => {
                 ))}
               </View>
             )}
+
+            
           </View>
         )}
         
@@ -866,16 +1051,16 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: 'bold',
   },
+  scrollContentContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
   VerticalScroll: {
     flexGrow: 1,
     paddingHorizontal: 15,
     paddingTop: 15,
     backgroundColor: '#fafafa',
-  },
-  scrollContentContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
   },
   subcategoryItem1: {
     width: '48%', // two cards per row with space between
