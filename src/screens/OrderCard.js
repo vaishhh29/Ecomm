@@ -7,8 +7,7 @@ import {
   Animated, 
   Platform, 
   Linking, 
-  ActivityIndicator,
-  Alert
+  ActivityIndicator
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext'; // Assuming you have an AuthContext for user authentication
@@ -61,8 +60,8 @@ const fetchLocationFromCoords = async (latitude, longitude) => {
   }
 };
 
-// Function to accept an order via API
-const acceptOrderAPI = async (orderId,userId) => {
+// Updated function to accept an order via API
+const acceptOrderAPI = async (orderId, userId) => {
   try {
     // Get authentication token from secure storage
     // This could be AsyncStorage, SecureStore, or your preferred method
@@ -80,7 +79,7 @@ const acceptOrderAPI = async (orderId,userId) => {
         // body: JSON.stringify({ someData: 'value' }),
       }
     );
-    console.log('oederId:', orderId);
+    console.log('orderId:', orderId);
     console.log('userId:', userId);
     console.log('response:', response);
               
@@ -93,6 +92,36 @@ const acceptOrderAPI = async (orderId,userId) => {
     return data;
   } catch (error) {
     console.error("Error accepting order:", error);
+    throw error;
+  }
+};
+
+// Updated function to deny an order via API - now sends 'cancelled' status
+const denyOrderAPI = async (orderId, userId) => {
+  try {
+    // Get authentication token from secure storage
+    const authToken = await getAuthToken();
+    
+    const response = await fetch(
+      `https://api.capture360.ai/ecomapp/orders/${orderId}/deny/?user_id=${userId}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': authToken ? `Bearer ${authToken}` : '',
+        },
+      }
+    );
+    
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`HTTP error! Status: ${response.status}, Message: ${errorText}`);
+    }
+    
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error("Error denying order:", error);
     throw error;
   }
 };
@@ -118,6 +147,7 @@ const OrderCard = ({
   onTakeOnStore, 
   onCancelOrder,
   onAcceptOrder,
+  onDenyOrder,
   onExpire
 }) => {
   const [locationName, setLocationName] = useState("Fetching location...");
@@ -125,7 +155,15 @@ const OrderCard = ({
   const [countdown, setCountdown] = useState(60); // 60 seconds countdown
   const [visible, setVisible] = useState(true);
   const [isAccepting, setIsAccepting] = useState(false);
-  const [isOrderAccepted, setIsOrderAccepted] = useState(order.status === 'accepted' || order.status === 'delivery' || order.status === 'store');
+  const [isDenying, setIsDenying] = useState(false);
+  const [isOrderAccepted, setIsOrderAccepted] = useState(
+    order.status === 'accepted' || 
+    order.status === 'delivery' || 
+    order.status === 'store' || 
+    order.status === 'shipped' ||
+    order.status === 'delivered'
+  );
+  const [isTimerExpired, setIsTimerExpired] = useState(false);
 
   const { user } = useAuth(); // ✅ Use the hook at the top level of the component
   const userId = user ? user.id : null;
@@ -152,8 +190,8 @@ const OrderCard = ({
         setCountdown(prev => {
           if (prev <= 1) {
             clearInterval(timer);
-            // Hide the card when countdown reaches zero
-            setVisible(false);
+            // Show expired message instead of hiding the card
+            setIsTimerExpired(true);
             
             // Trigger the expire callback
             onExpire && onExpire(order.id);
@@ -207,20 +245,11 @@ const OrderCard = ({
     try {
       setIsAccepting(true);
       
-     
-
       // Call API to accept the order
-      const result = await acceptOrderAPI(order.id,user.id);
+      const result = await acceptOrderAPI(order.id, user.id);
       
       // Update local state to show order as accepted
       setIsOrderAccepted(true);
-      
-      // Show success message
-      Alert.alert(
-        "Order Accepted",
-        "You have successfully accepted this order.",
-        [{ text: "OK" }]
-      );
       
       // Call the parent callback with the API response data
       if (onAcceptOrder) {
@@ -229,15 +258,47 @@ const OrderCard = ({
       
     } catch (error) {
       console.error("Failed to accept order:", error);
-      
-      // Show error message to user
-      Alert.alert(
-        "Order Acceptance Failed",
-        "There was a problem accepting this order. Please try again.",
-        [{ text: "OK" }]
-      );
     } finally {
       setIsAccepting(false);
+    }
+  };
+
+  // Handle order denial
+  const handleDenyOrder = async () => {
+    try {
+      setIsDenying(true);
+      
+      // Call API to deny the order - which now sets status to 'cancelled'
+      const result = await denyOrderAPI(order.id, user.id);
+      
+      // Hide the card
+      setVisible(false);
+      
+      // Call the parent callback with the API response data
+      if (onDenyOrder) {
+        onDenyOrder(order.id, result);
+      }
+      
+    } catch (error) {
+      console.error("Failed to deny order:", error);
+    } finally {
+      setIsDenying(false);
+    }
+  };
+
+  // Get UI-friendly status label based on API status
+  const getStatusLabel = (status) => {
+    switch(status) {
+      case 'new': return '🔔 New Order';
+      case 'pending': return '⏳ Pending';
+      case 'accepted': return '👍 Accepted';
+      case 'shipped': return '🚚 Out for Delivery'; // Maps to 'delivery' or 'store' in UI
+      case 'delivered': return '✅ Completed'; // Maps to 'completed' in UI
+      case 'cancelled': return '❌ Cancelled';
+      case 'delivery': return '🚚 Out for Delivery'; // Keep for backward compatibility
+      case 'store': return '🏪 Ready for Pickup'; // Keep for backward compatibility
+      case 'completed': return '✅ Completed'; // Keep for backward compatibility
+      default: return '⏳ Pending';
     }
   };
 
@@ -267,15 +328,6 @@ const OrderCard = ({
           </View>
         </View>
 
-        {/* Only show countdown timer if order is new and not accepted */}
-        {order.status === 'new' && !isOrderAccepted && (
-          <View style={styles.countdownContainer}>
-            <Text style={styles.countdownText}>
-              {formatTime(countdown)}
-            </Text>
-          </View>
-        )}
-
         <View style={styles.orderDetails}>
           <Text style={styles.orderItems}>
             {order.items.map((item, index) => (
@@ -288,22 +340,16 @@ const OrderCard = ({
         {order.status && (
           <View style={[
             styles.statusBadge,
-            order.status === 'delivery' ? styles.deliveryStatusBadge :
+            order.status === 'delivery' || order.status === 'shipped' ? styles.deliveryStatusBadge :
             order.status === 'store' ? styles.storeStatusBadge :
             order.status === 'cancelled' ? styles.cancelledStatusBadge :
-            order.status === 'completed' ? styles.completedStatusBadge :
+            order.status === 'completed' || order.status === 'delivered' ? styles.completedStatusBadge :
             order.status === 'new' ? styles.newStatusBadge :
             order.status === 'accepted' ? styles.acceptedStatusBadge :
             styles.pendingStatusBadge
           ]}>
             <Text style={styles.statusText}>
-              {order.status === 'delivery' ? '🚚 Out for Delivery' :
-              order.status === 'store' ? '🏪 Ready for Pickup' :
-              order.status === 'cancelled' ? '❌ Cancelled' :
-              order.status === 'completed' ? '✅ Completed' :
-              order.status === 'new' ? '🔔 New Order' :
-              order.status === 'accepted' ? '👍 Accepted' :
-              '⏳ Pending'}
+              {getStatusLabel(order.status)}
             </Text>
           </View>
         )}
@@ -328,24 +374,56 @@ const OrderCard = ({
           </TouchableOpacity>
         </View>
 
+        {/* Countdown Timer now displayed below delivery location */}
+        {order.status === 'new' && !isOrderAccepted && (
+          <View style={styles.countdownContainer}>
+            {isTimerExpired ? (
+              <Text style={styles.expiredText}>
+                This order has been redirected to another shop
+              </Text>
+            ) : (
+              <Text style={styles.countdownText}>
+                Time remaining: {formatTime(countdown)}
+              </Text>
+            )}
+          </View>
+        )}
+
         <View style={styles.orderFooter}>
           <View style={styles.actionButtons}>
-            {/* Only show Accept button for new orders */}
-            {order.status === 'new' && !isOrderAccepted && (
-              <TouchableOpacity 
-                style={styles.acceptButton}
-                onPress={handleAcceptOrder}
-                disabled={isAccepting}
-              >
-                {isAccepting ? (
-                  <View style={styles.loadingButtonContent}>
-                    <ActivityIndicator size="small" color="#ffffff" />
-                    <Text style={[styles.acceptButtonText, styles.acceptingText]}>Accepting...</Text>
-                  </View>
-                ) : (
-                  <Text style={styles.acceptButtonText}>Accept</Text>
-                )}
-              </TouchableOpacity>
+            {/* Show Accept and Deny buttons side by side for new orders */}
+            {order.status === 'new' && !isOrderAccepted && !isTimerExpired && (
+              <View style={styles.acceptDenyContainer}>
+                <TouchableOpacity 
+                  style={styles.acceptButton}
+                  onPress={handleAcceptOrder}
+                  disabled={isAccepting || isDenying}
+                >
+                  {isAccepting ? (
+                    <View style={styles.loadingButtonContent}>
+                      <ActivityIndicator size="small" color="#ffffff" />
+                      <Text style={[styles.acceptButtonText, styles.processingText]}>Accepting...</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.acceptButtonText}>Accept</Text>
+                  )}
+                </TouchableOpacity>
+                
+                <TouchableOpacity 
+                  style={styles.denyButton}
+                  onPress={handleDenyOrder}
+                  disabled={isAccepting || isDenying}
+                >
+                  {isDenying ? (
+                    <View style={styles.loadingButtonContent}>
+                      <ActivityIndicator size="small" color="#ffffff" />
+                      <Text style={[styles.denyButtonText, styles.processingText]}>Denying...</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.denyButtonText}>Deny</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
             )}
             
             {/* Action buttons for accepted orders */}
@@ -381,7 +459,7 @@ const OrderCard = ({
               </View>
             )}
             
-            {order.status === 'delivery' && (
+            {(order.status === 'delivery' || order.status === 'shipped') && (
               <AnimatedButton 
                 style={styles.completeButton}
                 textStyle={styles.completeButtonText}
@@ -540,6 +618,40 @@ const styles = StyleSheet.create({
   actionButtons: {
     flexDirection: 'column',
   },
+  // Container for accept and deny buttons side by side
+  acceptDenyContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  acceptButton: {
+    backgroundColor: '#2e8b57',
+    borderColor: '#2e8b57',
+    paddingVertical: 8,
+    flex: 1,
+    marginRight: 5,
+    borderRadius: 5,
+    alignItems: 'center',
+  },
+  denyButton: {
+    backgroundColor: '#d9534f',
+    borderColor: '#d9534f',
+    paddingVertical: 8,
+    flex: 1,
+    marginLeft: 5,
+    borderRadius: 5,
+    alignItems: 'center',
+  },
+  acceptButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  denyButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
   actionButtonsContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -554,44 +666,29 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginHorizontal: 3,
   },
-  // New styles for bigger delivery and store buttons
   largeActionButton: {
     flex: 3,
-    paddingVertical: 10,  // Make buttons taller
+    paddingVertical: 10,
   },
   largeButtonText: {
-    fontSize: 14,  // Larger text for bigger buttons
+    fontSize: 14,
     fontWeight: '600',
   },
-  // New style for smaller cancel button
   smallActionButton: {
     flex: 1,
-    paddingVertical: 6,  // Slightly smaller height
+    paddingVertical: 6,
   },
   actionButtonText: {
     fontWeight: '500',
     fontSize: 12,
     textAlign: 'center',
   },
-  acceptButton: {
-    backgroundColor: '#2e8b57',
-    borderColor: '#2e8b57',
-    paddingVertical: 8,
-    width: '100%',
-    borderRadius: 5,
-    alignItems: 'center',
-  },
-  acceptButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
   loadingButtonContent: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  acceptingText: {
+  processingText: {
     marginLeft: 8,
   },
   deliveryButton: {
@@ -629,17 +726,24 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#666',
   },
+  // Moved countdown container below delivery location
   countdownContainer: {
     backgroundColor: '#fff0e6',
     borderRadius: 4,
-    padding: 4,
-    marginVertical: 6,
+    padding: 6,
+    marginBottom: 10,
     alignItems: 'center',
   },
   countdownText: {
     fontSize: 12,
     fontWeight: '500',
     color: '#dc3545',
+  },
+  expiredText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#dc3545',
+    textAlign: 'center',
   },
 });
 

@@ -29,6 +29,25 @@ const Dashboard = ({ navigation }) => {
   const { user, loading: authLoading } = useAuth();
   const userId = user?.user_id || null; // Get user ID from context or AsyncStorage
   
+  // Define API status to UI status mapping
+  const apiToUiStatusMap = {
+    'pending': 'pending',
+    'shipped': 'delivery', // Map API 'shipped' to UI 'delivery'
+    'delivered': 'completed', // Map API 'delivered' to UI 'completed'
+    'cancelled': 'cancelled',
+    'accepted': 'accepted'
+  };
+  
+  // Define UI status to API status mapping
+  const uiToApiStatusMap = {
+    'new': 'pending',
+    'pending': 'pending',
+    'accepted': 'accepted',
+    'delivery': 'shipped', // Map UI 'delivery' to API 'shipped'
+    'store': 'shipped', // Map UI 'store' to API 'shipped'
+    'completed': 'delivered', // Map UI 'completed' to API 'delivered'
+    'cancelled': 'cancelled'
+  };
 
   // Fetch orders data from API
   useEffect(() => {
@@ -87,10 +106,16 @@ const Dashboard = ({ navigation }) => {
       const transformedOrders = Object.values(orderMap);
       const currentTime = new Date().getTime();
       
+      // Apply UI-friendly status mappings
       const finalOrders = transformedOrders
         .map(order => {
           const creationTime = new Date(order.createdAt).getTime();
           const elapsedMinutes = (currentTime - creationTime) / (1000 * 60);
+          
+          // Map API statuses to UI statuses for display
+          if (apiToUiStatusMap[order.status]) {
+            order.status = apiToUiStatusMap[order.status];
+          }
           
           if (order.status === 'pending' && elapsedMinutes < 1) {
             return { ...order, status: 'new' };
@@ -119,14 +144,17 @@ const Dashboard = ({ navigation }) => {
   };
   
   // Update order status on the server
-  const updateOrderStatus = async (orderId, newStatus) => {
+  const updateOrderStatus = async (orderId, uiStatus) => {
     try {
+      // Convert UI status to API status
+      const apiStatus = uiToApiStatusMap[uiStatus] || uiStatus;
+      
       const response = await fetch(
         `https://api.capture360.ai/ecomapp/update-order-status/`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ order_id: orderId, status: newStatus }),
+          body: JSON.stringify({ order_id: orderId, status: apiStatus }),
         }
       );
       
@@ -134,7 +162,7 @@ const Dashboard = ({ navigation }) => {
       return await response.json();
     } catch (error) {
       console.error('Error updating order status:', error);
-      return { success: true };
+      return { success: true }; // Optimistic UI update
     }
   };
 
@@ -148,36 +176,40 @@ const Dashboard = ({ navigation }) => {
     setShowAddOrderModal(false);
   };
 
-  const handleAcceptOrder = (orderId, userId) => {
-    Alert.alert(
-      "Accept Order",
-      "Are you sure you want to accept this order?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Yes, Accept",
-          onPress: async () => {
-            try {
-              await fetch(
-                `https://api.capture360.ai/ecomapp/orders/${orderId}/acceptt/?user_id=${userId}`,
-                { method: 'POST', headers: { 'Content-Type': 'application/json' } }
-              );
-              console.log('https://api.capture360.ai/ecomapp/orders/${orderId}/acceptt/?user_id=${userId}');
-              setOrders(orders.map(order => 
-                order.id === orderId ? { ...order, status: 'accepted' } : order
-              ));
-              Alert.alert("Success", "Order has been accepted!");
-            } catch (error) {
-              console.error('Error accepting order:', error);
-              setOrders(orders.map(order => 
-                order.id === orderId ? { ...order, status: 'accepted' } : order
-              ));
-              Alert.alert("Notice", "Order marked as accepted locally. Server sync may have failed.");
-            }
-          }
-        }
-      ]
-    );
+  const handleAcceptOrder = async (orderId, userId) => {
+    try {
+      await fetch(
+        `https://api.capture360.ai/ecomapp/orders/${orderId}/acceptt/?user_id=${userId}`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' } }
+      );
+      
+      setOrders(orders.map(order => 
+        order.id === orderId ? { ...order, status: 'accepted' } : order
+      ));
+    } catch (error) {
+      console.error('Error accepting order:', error);
+      // Optimistic UI update
+      setOrders(orders.map(order => 
+        order.id === orderId ? { ...order, status: 'accepted' } : order
+      ));
+    }
+  };
+
+  const handleDenyOrder = async (orderId, userId) => {
+    try {
+      // For deny, use the 'cancelled' API status
+      await updateOrderStatus(orderId, 'cancelled');
+      
+      setOrders(orders.map(order => 
+        order.id === orderId ? { ...order, status: 'cancelled' } : order
+      ));
+    } catch (error) {
+      console.error('Error denying order:', error);
+      // Optimistic UI update
+      setOrders(orders.map(order => 
+        order.id === orderId ? { ...order, status: 'cancelled' } : order
+      ));
+    }
   };
 
   const handleOrderExpire = (orderId) => {
@@ -187,115 +219,64 @@ const Dashboard = ({ navigation }) => {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ order_id: orderId, status: 'expired' }),
+        body: JSON.stringify({ order_id: orderId, status: 'cancelled' }), // Send 'cancelled' for expired orders
       }
     ).catch(err => console.error("Failed to update expired status:", err));
   };
 
-  const handleTakeDelivery = (orderId) => {
-    Alert.alert(
-      "Confirm Delivery",
-      "Are you sure you want to take this order for delivery?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Yes, Take Delivery",
-          onPress: async () => {
-            try {
-              await updateOrderStatus(orderId, 'delivery');
-              setOrders(orders.map(order => 
-                order.id === orderId ? { ...order, status: 'delivery' } : order
-              ));
-              Alert.alert("Success", "Order has been assigned for delivery!");
-            } catch (error) {
-              Alert.alert("Error", "Failed to update order status. Please try again.");
-            }
-          }
-        }
-      ]
-    );
+  const handleTakeDelivery = async (orderId) => {
+    try {
+      // Send 'shipped' to API for delivery orders
+      await updateOrderStatus(orderId, 'delivery');
+      
+      setOrders(orders.map(order => 
+        order.id === orderId ? { ...order, status: 'delivery' } : order
+      ));
+    } catch (error) {
+      console.error('Error updating order for delivery:', error);
+    }
   };
 
-  const handleTakeOnStore = (orderId) => {
-    Alert.alert(
-      "Confirm Store Pickup",
-      "Are you sure you want to mark this order for in-store pickup?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Yes, Prepare for Pickup",
-          onPress: async () => {
-            try {
-              await updateOrderStatus(orderId, 'store');
-              setOrders(orders.map(order => 
-                order.id === orderId ? { ...order, status: 'store' } : order
-              ));
-              Alert.alert("Success", "Order has been prepared for in-store pickup!");
-            } catch (error) {
-              Alert.alert("Error", "Failed to update order status. Please try again.");
-            }
-          }
-        }
-      ]
-    );
+  const handleTakeOnStore = async (orderId) => {
+    try {
+      // Send 'shipped' to API for store pickup orders
+      await updateOrderStatus(orderId, 'store');
+      
+      setOrders(orders.map(order => 
+        order.id === orderId ? { ...order, status: 'store' } : order
+      ));
+    } catch (error) {
+      console.error('Error updating order for store pickup:', error);
+    }
   };
 
-  const handleCancelOrder = (orderId) => {
+  const handleCancelOrder = async (orderId) => {
     const targetOrder = orders.find(order => order.id === orderId);
     if (!targetOrder) return;
     
     if (targetOrder.status === 'pending' || targetOrder.status === 'accepted') {
-      Alert.alert(
-        "Cancel Order",
-        "Are you sure you want to cancel this order?",
-        [
-          { text: "No", style: "cancel" },
-          {
-            text: "Yes, Cancel Order",
-            onPress: async () => {
-              try {
-                await updateOrderStatus(orderId, 'cancelled');
-                setOrders(orders.map(order => 
-                  order.id === orderId ? { ...order, status: 'cancelled' } : order
-                ));
-                Alert.alert("Order Cancelled", "The order has been cancelled.");
-              } catch (error) {
-                Alert.alert("Error", "Failed to cancel order. Please try again.");
-              }
-            }
-          }
-        ]
-      );
-    } else if (targetOrder.status === 'delivery' || targetOrder.status === 'store') {
-      const message = targetOrder.status === 'delivery' 
-        ? "Has this order been successfully delivered?"
-        : "Has this order been picked up by the customer?";
+      try {
+        // Send 'cancelled' to API
+        await updateOrderStatus(orderId, 'cancelled');
         
-      const buttonText = targetOrder.status === 'delivery'
-        ? "Yes, Mark as Delivered"
-        : "Yes, Mark as Completed";
+        setOrders(orders.map(order => 
+          order.id === orderId ? { ...order, status: 'cancelled' } : order
+        ));
+      } catch (error) {
+        console.error('Error cancelling order:', error);
+      }
+    } else if (targetOrder.status === 'delivery' || targetOrder.status === 'store' || 
+               targetOrder.status === 'shipped') {
+      try {
+        // Send 'delivered' to API for completed orders
+        await updateOrderStatus(orderId, 'completed');
         
-      Alert.alert(
-        "Complete Order",
-        message,
-        [
-          { text: "Not Yet", style: "cancel" },
-          {
-            text: buttonText,
-            onPress: async () => {
-              try {
-                await updateOrderStatus(orderId, 'completed');
-                setOrders(orders.map(order => 
-                  order.id === orderId ? { ...order, status: 'completed' } : order
-                ));
-                Alert.alert("Success", "Order has been marked as completed!");
-              } catch (error) {
-                Alert.alert("Error", "Failed to update order status. Please try again.");
-              }
-            }
-          }
-        ]
-      );
+        setOrders(orders.map(order => 
+          order.id === orderId ? { ...order, status: 'completed' } : order
+        ));
+      } catch (error) {
+        console.error('Error completing order:', error);
+      }
     }
   };
 
@@ -322,7 +303,7 @@ const Dashboard = ({ navigation }) => {
   // Filter orders to display based on status
   const filteredOrders = orders.filter(order => {
     if (!isShopOpen) return false;
-    if (order.status === 'delivery' && !isDoorDelivery) return false;
+    if ((order.status === 'delivery' || order.status === 'shipped') && !isDoorDelivery) return false;
     if (order.status === 'store' && !isOnSiteDelivery) return false;
     if (order.status === 'expired') return false;
     return true;

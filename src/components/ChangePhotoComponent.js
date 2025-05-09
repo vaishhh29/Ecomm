@@ -54,6 +54,57 @@ const ChangePhotoComponent = ({ visible, onClose, photoType, currentImage, onPho
     return true;
   };
 
+  const requestStoragePermission = async () => {
+    if (Platform.OS === 'android') {
+      try {
+        // For Android 13+ (API level 33+), we need to request specific photo permissions
+        if (Platform.Version >= 33) {
+          const photosPermission = await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES,
+            {
+              title: 'Photo Library Permission',
+              message: 'App needs access to your photo library',
+              buttonNeutral: 'Ask Me Later',
+              buttonNegative: 'Cancel',
+              buttonPositive: 'OK',
+            }
+          );
+          if (photosPermission === PermissionsAndroid.RESULTS.GRANTED) {
+            return true;
+          } else {
+            Alert.alert('Permission Denied', 'Photo library permission denied');
+            return false;
+          }
+        } else {
+          // For older Android versions, use READ_EXTERNAL_STORAGE
+          const storagePermission = await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE,
+            {
+              title: 'Storage Permission',
+              message: 'App needs access to your storage to select photos',
+              buttonNeutral: 'Ask Me Later',
+              buttonNegative: 'Cancel',
+              buttonPositive: 'OK',
+            }
+          );
+          if (storagePermission === PermissionsAndroid.RESULTS.GRANTED) {
+            return true;
+          } else {
+            Alert.alert('Permission Denied', 'Storage permission denied');
+            return false;
+          }
+        }
+      } catch (err) {
+        console.warn(err);
+        return false;
+      }
+    } else if (Platform.OS === 'ios') {
+      // iOS handles permissions through the image picker itself
+      return true;
+    }
+    return true;
+  };
+
   const takePhoto = async () => {
     const hasCameraPermission = await requestCameraPermission();
     
@@ -78,6 +129,10 @@ const ChangePhotoComponent = ({ visible, onClose, photoType, currentImage, onPho
   };
 
   const pickImage = async () => {
+    const hasStoragePermission = await requestStoragePermission();
+    
+    if (!hasStoragePermission) return;
+    
     const options = {
       mediaType: 'photo',
       quality: 0.7,
@@ -147,9 +202,9 @@ const ChangePhotoComponent = ({ visible, onClose, photoType, currentImage, onPho
     } else if (currentImage) {
       return { uri: currentImage };
     } else if (photoType === 'profile') {
-      return { uri: 'asset:../assets/profile2.png' }; // Adjust the path as needed
+      return profilePlaceholder; // Using imported image
     } else {
-      return { uri: 'asset:../assets/shop.png' }; // Adjust the path as needed
+      return shopPlaceholder; // Using imported image
     }
   };
   
