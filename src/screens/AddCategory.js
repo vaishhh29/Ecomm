@@ -16,6 +16,7 @@ import {
 import Header from '../components/Header';
 import { useNavigation } from '@react-navigation/native';
 import { launchImageLibrary } from 'react-native-image-picker';
+import { useAuth } from '../context/AuthContext';
 
 
 const BASE_URL = 'https://api.capture360.ai/ecomapp';
@@ -61,13 +62,16 @@ const CategoryCard = ({ category, onPress, onToggleStatus }) => {
 };
 
 // Updated AddCategoryModal to work with the provided API data structure
-const AddCategoryModal = ({ visible, onClose, onSave }) => {
+const AddCategoryModal = ({ visible, onClose, onSave ,shopId }) => {
   const [categoryName, setCategoryName] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [imageUrl, setImageUrl] = useState('');
   const [imageModalVisible, setImageModalVisible] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { user, loading: authLoading } = useAuth();
+
+  console.log("User from AuthContext:", user); // Debugging log
 
   // Sample image options for quick selection
   const imageOptions = [
@@ -104,6 +108,12 @@ const AddCategoryModal = ({ visible, onClose, onSave }) => {
       Alert.alert("Error", "Please select or provide an image URL");
       return;
     }
+
+    if (!shopId) {
+      Alert.alert("Error", "Shop ID not available. Cannot submit category.");
+      return;
+    }
+    
   
     setIsSubmitting(true);
   
@@ -112,6 +122,7 @@ const AddCategoryModal = ({ visible, onClose, onSave }) => {
       const formData = new FormData();
       formData.append('name', categoryName);
       formData.append('is_active', isActive ? 'true' : 'false');
+      formData.append('shop', shopId); // ✅ Add this!
   
       if (selectedImage) {
         const imageName = extractImageName(selectedImage);
@@ -120,14 +131,9 @@ const AddCategoryModal = ({ visible, onClose, onSave }) => {
           name: imageName,
           type: 'image/jpeg', // Adjust the type based on your image format
         });
-      } else if (imageUrl) {
-        const imageName = extractImageName(imageUrl);
-        formData.append('image', {
-          uri: imageUrl,
-          name: imageName,
-          type: 'image/jpeg', // Adjust the type based on your image format
-        });
       }
+      
+     console.log("FormData:", formData); // Debugging log
   
       // Send the data to the API
       const response = await fetch(`${BASE_URL}/categories/`, {
@@ -356,10 +362,19 @@ const AddCategory = ({ route }) => {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [shopId, setShopId] = useState(null);
+  const { user } = useAuth(); // Get user from AuthContext
+
 
   useEffect(() => {
     fetchCategories();
   }, []);
+
+  useEffect(() => {
+    if (user?.id) {
+      fetchProfile();
+    }
+  }, [user]);
 
   const fetchCategories = async () => {
     setLoading(true);
@@ -379,6 +394,27 @@ const AddCategory = ({ route }) => {
       setLoading(false);
     }
   };
+
+  const fetchProfile = async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/profiles/`);
+      const profiles = await response.json();
+  
+      const matchedProfile = profiles.find(profile => String(profile.employee) === user.id);
+
+  
+      if (matchedProfile) {
+        console.log("✅ Filtered Profile:", matchedProfile);
+        console.log("🆔 Profile ID (shop):", matchedProfile.id);
+        setShopId(matchedProfile.id);
+      } else {
+        console.warn("⚠️ No matching profile found for user ID:", user.id);
+      }
+    } catch (error) {
+      console.error("❌ Failed to fetch profile data:", error);
+    }
+  };
+  
 
   const handleAddCategory = async (newCategory) => {
   try {
@@ -506,7 +542,11 @@ const AddCategory = ({ route }) => {
       <AddCategoryModal 
         visible={modalVisible}
         onClose={() => setModalVisible(false)}
-        onSave={handleAddCategory}
+        onSave={(newCategory) => {
+    setCategories(prev => [...prev, newCategory]);
+    setModalVisible(false);
+  }}
+  shopId={shopId}
       />
     </View>
   );
