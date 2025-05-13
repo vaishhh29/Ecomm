@@ -58,8 +58,8 @@ const SignupScreen = ({ navigation }) => {
       
       // Make the API call
 
-      //https://api.capture360.ai/ecomapp/register/user/
-      const response = await fetch('https://api.capture360.ai/ecomapp/register/user/', {
+      //https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/register/user/
+      const response = await fetch('https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/register/user/', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

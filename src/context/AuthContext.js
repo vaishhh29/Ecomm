@@ -109,9 +109,9 @@ export const AuthProvider = ({ children }) => {
       }
       
       // If static auth fails, try the actual API
-      // https://api.capture360.ai/ecomapp/login/
+      // https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/login/
       try {
-        const response = await fetch('https://api.capture360.ai/ecomapp/login/', {
+        const response = await fetch('https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/login/', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -122,6 +122,7 @@ export const AuthProvider = ({ children }) => {
           }),
         });
         
+
         const data = await response.json();
         
         if (response.ok) {
@@ -195,7 +196,7 @@ export const AuthProvider = ({ children }) => {
     if (!tokens.refresh) return false;
     
     try {
-      const response = await fetch('https://api.capture360.ai/ecomapp/token/refresh/', {
+      const response = await fetch('https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/token/refresh/', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

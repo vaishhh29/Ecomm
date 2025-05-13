@@ -15,9 +15,10 @@ import {
   ActivityIndicator
 } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
+import { useAuth } from '../context/AuthContext';
 
 // Fix API URL to be consistent throughout the code
-const API_URL = 'https://api.capture360.ai/ecomapp';
+const API_URL = 'https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app/ecomapp';
 
 const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory }) => {
   const [productName, setProductName] = useState('');
@@ -35,6 +36,14 @@ const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory
   const [parentSubcategoryModalVisible, setParentSubcategoryModalVisible] = useState(false);
   const [subcategoryModalVisible, setSubcategoryModalVisible] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
+  const { user } = useAuth();
+  const [userId, setUserId] = useState(user.id);
+
+   // New state variables for brand, warranty, and return policy
+  const [brand, setBrand] = useState('');
+  const [warranty, setWarranty] = useState('');
+  const [returnPolicy, setReturnPolicy] = useState('');
+
 
   // States for API data
   const [parentSubcategories, setParentSubcategories] = useState([]);
@@ -144,7 +153,6 @@ const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory
     });
   };
   
-
   // Fetch child subcategories from API
   const fetchChildSubcategories = async (categoryId, parentSubcategoryId) => {
     if (!categoryId || !parentSubcategoryId) return;
@@ -195,53 +203,110 @@ const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory
     setImageUrl('');
     setParentSubcategories([]);
     setChildSubcategories([]);
+    setBrand('');
+    setWarranty('');
+    setReturnPolicy('');
   };
 
-  const handleSave = () => {
-    // Validate required fields
-    if (!productName.trim()) {
-      Alert.alert("Error", "Please enter a product name");
-      return;
+const handleSave = async () => {
+  // Validate required fields
+  if (!productName.trim()) {
+    Alert.alert("Error", "Please enter a product name");
+    return;
+  }
+
+  if (!originalPrice) {
+    Alert.alert("Error", "Please enter a price");
+    return;
+  }
+
+  if (!category) {
+    Alert.alert("Error", "Please select a category");
+    return;
+  }
+
+  if (!image) {
+    Alert.alert("Error", "Please select or enter an image URL");
+    return;
+  }
+
+  // For subcategory validation, we can make parent subcategory required
+  // but child subcategory optional
+  if (!parentSubcategory) {
+    Alert.alert("Error", "Please select a category group");
+    return;
+  }
+
+  // Fetch profiles and filter by user ID to get the profile ID (shop_id)
+  const profilesResponse = await fetch(`${API_URL}/profiles/`);
+  const profiles = await profilesResponse.json();
+  const userProfile = profiles.find(profile => String(profile.employee) === user.id);
+
+  if (!userProfile) {
+    Alert.alert("Error", "No matching profile found for the authenticated user.");
+    return;
+  }
+
+  const shopId = userProfile.id; // Assuming the profile ID is the shop_id
+
+  // Prepare FormData
+  const formData = new FormData();
+  formData.append('name', productName);
+  formData.append('price', parseFloat(originalPrice));
+  formData.append('discount_price', discountPrice ? parseFloat(discountPrice) : parseFloat(originalPrice));
+  formData.append('description', description);
+  formData.append('category_write', category);
+  formData.append('parent_subcategory_id', parentSubcategory);
+  formData.append('subcategory_id', subcategory || '');
+  formData.append('is_active', isActive ? 'true' : 'false');
+  formData.append('brand', brand);
+  formData.append('warranty', warranty);
+  formData.append('return_policy', returnPolicy);
+  formData.append('shop_id', shopId);
+
+  // Append image as file
+  if (image) {
+    const fileName = image.split('/').pop(); // Extract the filename from the URI
+    const fileExtension = fileName.split('.').pop().toLowerCase();
+    let fileType = 'image/jpeg'; // Default to JPEG
+
+    // Determine the MIME type based on the file extension
+    if (fileExtension === 'png') {
+      fileType = 'image/png';
+    } else if (fileExtension === 'jpg' || fileExtension === 'jpeg') {
+      fileType = 'image/jpeg';
     }
 
-    if (!originalPrice) {
-      Alert.alert("Error", "Please enter a price");
-      return;
-    }
-
-    if (!category) {
-      Alert.alert("Error", "Please select a category");
-      return;
-    }
-
-    if (!image && !imageUrl) {
-      Alert.alert("Error", "Please select or enter an image URL");
-      return;
-    }
-
-    // For subcategory validation, we can make parent subcategory required
-    // but child subcategory optional
-    if (!parentSubcategory) {
-      Alert.alert("Error", "Please select a category group");
-      return;
-    }
-
-    onSave({
-      id: Date.now().toString(),
-      name: productName,
-      price: parseFloat(originalPrice),
-      discountPrice: discountPrice ? parseFloat(discountPrice) : parseFloat(originalPrice),
-      description,
-      categoryId: category,
-      parentSubcategoryId: parentSubcategory,
-      subcategoryId: subcategory || null,
-      isActive,
-      image: image || imageUrl
+    formData.append('image', {
+      uri: image,
+      name: fileName,
+      type: fileType,
     });
-    
+  }
+
+  try {
+    const response = await fetch(`${API_URL}/products/`, {
+      method: 'POST',
+      body: formData,
+      // DO NOT set Content-Type manually
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      console.error('Server error response:', errorData);
+      throw new Error(errorData?.image?.[0] || errorData.message || `Server responded with status ${response.status}`);
+    }
+
+    const data = await response.json();
+    Alert.alert('Success', 'Product added successfully');
+    onSave(data);
     resetForm();
     onClose();
-  };
+  } catch (error) {
+    console.error('Error saving product:', error);
+    Alert.alert('Error', error.message || 'Failed to save product. Please try again.');
+  }
+};
 
   const handleCancel = () => {
     resetForm();
@@ -449,6 +514,35 @@ const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory
                 />
               </View>
             </View>
+
+            {/* Add this code after the description TextInput and before the switchContainer View */}
+
+            <Text style={styles.fieldLabel}>Brand (Optional)</Text>
+            <TextInput
+              style={styles.input}
+              value={brand}
+              onChangeText={setBrand}
+              placeholder="Enter brand name"
+            />
+            
+            <Text style={styles.fieldLabel}>Warranty (Optional)</Text>
+            <TextInput
+              style={styles.input}
+              value={warranty}
+              onChangeText={setWarranty}
+              placeholder="e.g., 1 Year Manufacturer Warranty"
+            />
+            
+            <Text style={styles.fieldLabel}>Return Policy (Optional)</Text>
+            <TextInput
+              style={[styles.input, styles.textArea]}
+              value={returnPolicy}
+              onChangeText={setReturnPolicy}
+              placeholder="e.g., 7 days replacement, 30 days return"
+              multiline
+              numberOfLines={3}
+            />
+            
             
             <Text style={styles.fieldLabel}>Description (Optional)</Text>
             <TextInput

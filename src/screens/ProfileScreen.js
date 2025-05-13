@@ -12,7 +12,8 @@ import {
   Platform,
   ActivityIndicator,
   SafeAreaView,
-  StatusBar
+  StatusBar,
+  Modal
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -24,7 +25,8 @@ import ChangePhotoComponent from '../components/ChangePhotoComponent';
 // Import location service
 import { getCurrentLocation, getAddressFromCoordinates } from '../components/locationService';
 
-const API_URL = 'https://api.capture360.ai/ecomapp/profiles/';
+const API_URL = 'https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/profiles/';
+const CATEGORIES_API_URL = 'https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/categories/';
 
 const ProfileScreen = ({ navigation }) => {
   const { user, loading: authLoading } = useAuth();
@@ -58,15 +60,36 @@ const ProfileScreen = ({ navigation }) => {
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [showProfilePhoto, setShowProfilePhoto] = useState(false);
   const [showShopPhoto, setShowShopPhoto] = useState(false);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
 
   // States for time pickers
   const [showOpeningPicker, setShowOpeningPicker] = useState(false);
   const [showClosingPicker, setShowClosingPicker] = useState(false);
+  
+  // State for available categories
+  const [availableCategories, setAvailableCategories] = useState([]);
+  const [loadingCategories, setLoadingCategories] = useState(false);
 
-  // Fetch profile data on component mount
+  // Fetch profile data and categories on component mount
   useEffect(() => {
     fetchProfileData();
+    fetchCategories();
   }, []);
+
+  const fetchCategories = async () => {
+    try {
+      setLoadingCategories(true);
+      const response = await axios.get(CATEGORIES_API_URL);
+      
+      if (response.data) {
+        setAvailableCategories(response.data);
+      }
+    } catch (error) {
+      console.error('Error fetching categories:', error);
+    } finally {
+      setLoadingCategories(false);
+    }
+  };
 
   const fetchProfileData = async () => {
     try {
@@ -190,6 +213,29 @@ const ProfileScreen = ({ navigation }) => {
       console.error('Location error:', error);
       Alert.alert('Error', 'Failed to get location information');
     }
+  };
+
+  // Function to handle category selection
+  const handleCategorySelect = (category) => {
+    setFormData({
+      ...formData,
+      category: category ? category.id.toString() : ''
+    });
+    setShowCategoryModal(false);
+  };
+
+  // Function to get category name for display
+  const getCategoryName = () => {
+    if (!formData.category) return 'Not selected';
+    
+    // If category is just an ID, find the name from available categories
+    if (availableCategories.length > 0) {
+      const categoryId = parseInt(formData.category);
+      const category = availableCategories.find(cat => cat.id === categoryId);
+      if (category) return category.name;
+    }
+    
+    return formData.category; // Fallback to showing the ID if name not found
   };
 
   const handleSave = async () => {
@@ -329,6 +375,78 @@ const ProfileScreen = ({ navigation }) => {
         onPhotoUpdated={(imageUrl) => handlePhotoUpdate('shop', imageUrl)}
       />
       
+      {/* Category Selection Modal */}
+      <Modal
+        visible={showCategoryModal}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setShowCategoryModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Select Category</Text>
+            
+            {loadingCategories ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="small" color="#0066cc" />
+                <Text style={styles.loadingText}>Loading categories...</Text>
+              </View>
+            ) : (
+              <ScrollView style={styles.categoryList}>
+                {availableCategories.map(category => {
+                  // Check if the current category is selected
+                  const isSelected = formData.category && 
+                    parseInt(formData.category) === category.id;
+                  
+                  return (
+                    <TouchableOpacity
+                      key={category.id}
+                      style={[
+                        styles.categoryItem,
+                        isSelected && styles.selectedCategoryItem
+                      ]}
+                      onPress={() => handleCategorySelect(category)}
+                    >
+                      <Text 
+                        style={[
+                          styles.categoryItemText,
+                          isSelected && styles.selectedCategoryItemText
+                        ]}
+                      >
+                        {category.name}
+                      </Text>
+                      {isSelected && (
+                        <Text style={styles.checkmark}>✓</Text>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            )}
+            
+            <View style={styles.modalButtonsContainer}>
+              <TouchableOpacity 
+                style={styles.closeButton}
+                onPress={() => setShowCategoryModal(false)}
+              >
+                <Text style={styles.closeButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              
+              {formData.category && (
+                <TouchableOpacity 
+                  style={[styles.closeButton, styles.clearButton]}
+                  onPress={() => {
+                    handleCategorySelect(null); // Clear the selection
+                  }}
+                >
+                  <Text style={styles.clearButtonText}>Clear Selection</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        </View>
+      </Modal>
+      
       <View style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity 
@@ -339,7 +457,7 @@ const ProfileScreen = ({ navigation }) => {
             <Text style={styles.backButtonText}>←</Text>
           </TouchableOpacity>
           <Text style={styles.headerTitle}>My Profile</Text>
-          <TouchableOpacity 
+                    <TouchableOpacity 
             onPress={() => setShowEditProfile(true)}
             style={styles.editButton}
             activeOpacity={0.7}
@@ -414,7 +532,25 @@ const ProfileScreen = ({ navigation }) => {
             </View>
             
             {renderInfoField('Shop Name', formData.shopName, false, {fieldName: 'shopName', iconName: '🏪'})}
-            {renderInfoField('Category', formData.category, false, {fieldName: 'category', iconName: '📂'})}
+            
+            {/* Category Field - Custom implementation */}
+            <View style={styles.infoItem}>
+              <View style={styles.labelContainer}>
+                <Text style={styles.fieldIcon}>📂</Text>
+                <Text style={styles.infoLabel}>Category</Text>
+              </View>
+              {isEditing ? (
+                <TouchableOpacity 
+                  style={styles.categorySelector}
+                  onPress={() => setShowCategoryModal(true)}
+                >
+                  <Text style={styles.categorySelectorText}>{getCategoryName()}</Text>
+                  <Text style={styles.dropdownIcon}>▼</Text>
+                </TouchableOpacity>
+              ) : (
+                <Text style={styles.infoValue}>{getCategoryName()}</Text>
+              )}
+            </View>
             
             <View style={styles.businessHours}>
               <Text style={styles.businessHoursTitle}>Business Hours</Text>
@@ -769,7 +905,7 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: 10,
   },
-  timePickerButton: {
+    timePickerButton: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
@@ -872,6 +1008,98 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     fontSize: 16,
   },
+  // Category selector styles
+  categorySelector: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    backgroundColor: '#f9f9f9',
+  },
+  categorySelectorText: {
+    fontSize: 16,
+    color: '#333',
+  },
+  dropdownIcon: {
+    fontSize: 12,
+    color: '#666',
+  },
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    width: '80%',
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    padding: 20,
+    maxHeight: '70%',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 15,
+    textAlign: 'center',
+  },
+  categoryList: {
+    maxHeight: 300,
+  },
+  categoryItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+  },
+  selectedCategoryItem: {
+    backgroundColor: '#e6f2ff',
+  },
+  categoryItemText: {
+    fontSize: 16,
+    color: '#333',
+  },
+  selectedCategoryItemText: {
+    fontWeight: '600',
+    color: '#0066cc',
+  },
+  checkmark: {
+    fontSize: 18,
+    color: '#0066cc',
+  },
+  modalButtonsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 15,
+  },
+  closeButton: {
+    flex: 1,
+    backgroundColor: '#f0f0f0',
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderRadius: 5,
+    marginHorizontal: 5,
+  },
+  clearButton: {
+    backgroundColor: '#ffeeee',
+  },
+  closeButtonText: {
+    fontWeight: '600',
+    color: '#333',
+  },
+  clearButtonText: {
+    fontWeight: '600',
+    color: '#cc0000',
+  },
 });
 
 export default ProfileScreen;
+

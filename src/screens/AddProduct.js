@@ -1,5 +1,5 @@
 // screens/AddProduct.js
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   View, 
   Text, 
@@ -11,11 +11,15 @@ import {
   Image,
   Modal,
   Alert,
-  FlatList
+  FlatList,
+  ActivityIndicator
 } from 'react-native';
 import Header from '../components/Header';
 import { useNavigation } from '@react-navigation/native';
 import { launchImageLibrary } from 'react-native-image-picker';
+
+// API URL
+const API_URL = 'https://api.capture360.ai/ecomapp';
 
 // Product Card Component
 const ProductCard = ({ product, onPress, onToggleStatus }) => {
@@ -29,13 +33,13 @@ const ProductCard = ({ product, onPress, onToggleStatus }) => {
         <View style={styles.productDetails}>
           <Text style={styles.productName}>{product.name}</Text>
           <View style={styles.priceContainer}>
-            <Text style={styles.discountPrice}>₹{product.discountPrice}</Text>
-            {product.discountPrice < product.price && (
+            <Text style={styles.discountPrice}>₹{product.discount_price || product.price}</Text>
+            {product.discount_price && product.discount_price < product.price && (
               <Text style={styles.originalPrice}>₹{product.price}</Text>
             )}
           </View>
           <Text style={styles.categoryInfo}>
-            {product.categoryName} {product.subcategoryName ? `› ${product.subcategoryName}` : ''}
+            {product.category_name} {product.subcategory_name ? `› ${product.subcategory_name}` : ''}
           </Text>
         </View>
       </View>
@@ -48,10 +52,10 @@ const ProductCard = ({ product, onPress, onToggleStatus }) => {
       >
         <View style={[
           styles.statusIndicator, 
-          { backgroundColor: product.isActive ? '#2e8b57' : '#d9534f' }
+          { backgroundColor: product.is_active ? '#2e8b57' : '#d9534f' }
         ]} />
         <Text style={styles.statusText}>
-          {product.isActive ? 'Active' : 'Inactive'}
+          {product.is_active ? 'Active' : 'Inactive'}
         </Text>
       </TouchableOpacity>
     </TouchableOpacity>
@@ -73,18 +77,53 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
   const [categorySelectModalVisible, setCategorySelectModalVisible] = useState(false);
   const [subcategorySelectModalVisible, setSubcategorySelectModalVisible] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
+  const [subcategories, setSubcategories] = useState([]);
+  const [loadingSubcategories, setLoadingSubcategories] = useState(false);
   
   // Get selected category object
   const selectedCategory = categories.find(c => c.id === categoryId);
-  // Get available subcategories for selected category
-  const availableSubcategories = selectedCategory?.subcategories || [];
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const BASE_URL = 'https://api.capture360.ai/ecomapp'; // Replace with your API URL
+  // Fetch subcategories when category changes
+  useEffect(() => {
+    if (categoryId) {
+      fetchSubcategories(categoryId);
+    } else {
+      setSubcategories([]);
+    }
+  }, [categoryId]);
 
-  // Sample image options for quick selection
-  const imageOptions = [
-   ];
+  const fetchSubcategories = async (catId) => {
+    try {
+      setLoadingSubcategories(true);
+      const response = await fetch(`${API_URL}/subcategories/?category_id=${catId}`);
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! Status: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      
+      // Transform API data
+      const transformedSubcategories = data.map(sub => ({
+        id: sub.id.toString(),
+        name: sub.name,
+        categoryId: sub.category_id.toString(),
+        isActive: sub.is_active,
+        image: sub.image ? 
+          (sub.image.startsWith('/media') ? `${API_URL}${sub.image}` : sub.image) 
+          : 'https://via.placeholder.com/40',
+        parentSubcategoryId: sub.parent_subcategory_id
+      }));
+      
+      setSubcategories(transformedSubcategories);
+    } catch (err) {
+      console.error('Error fetching subcategories:', err);
+      Alert.alert('Error', 'Failed to load subcategories');
+    } finally {
+      setLoadingSubcategories(false);
+    }
+  };
 
   const resetForm = () => {
     setProductName('');
@@ -96,6 +135,7 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
     setIsActive(true);
     setImage(null);
     setImageUrl('');
+    setSelectedImage(null);
   };
 
   const handleSave = async () => {
@@ -124,34 +164,31 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
     try {
       const formData = new FormData();
       formData.append('name', productName);
-      formData.append('price', parseFloat(originalPrice)); // Ensure numeric fields are numbers
+      formData.append('price', parseFloat(originalPrice)); 
       formData.append('discount_price', parseFloat(discountPrice) || parseFloat(originalPrice));
       formData.append('description', description);
       formData.append('category_id', categoryId);
-      formData.append('subcategory_id', subcategoryId || null);
+      
+      if (subcategoryId) {
+        formData.append('subcategory_id', subcategoryId);
+      }
+      
       formData.append('is_active', isActive ? 'true' : 'false');
-      formData.append('image', {
-        uri: selectedImage,
-        name: extractImageName(selectedImage),
-        type: 'image/jpeg',
-      });
+      
+      // Handle image upload
+      if (selectedImage) {
+        const imageName = selectedImage.split('/').pop() || `image_${Date.now()}.jpg`;
+        formData.append('image', {
+          uri: selectedImage,
+          name: imageName,
+          type: 'image/jpeg',
+        });
+      }
   
-      // Debugging: Log FormData fields manually
-      console.log('FormData contents:');
-      console.log('name:', productName);
-      console.log('price:', parseFloat(originalPrice));
-      console.log('discount_price:', parseFloat(discountPrice) || parseFloat(originalPrice));
-      console.log('description:', description);
-      console.log('category_id:', categoryId);
-      console.log('subcategory_id:', subcategoryId || null);
-      console.log('is_active:', isActive ? 'true' : 'false');
-      console.log('image:', {
-        uri: selectedImage,
-        name: extractImageName(selectedImage),
-        type: 'image/jpeg',
-      });
+      // Log FormData contents for debugging
+      console.log('FormData contents:', Object.fromEntries(formData._parts));
   
-      const response = await fetch(`${BASE_URL}/products/`, {
+      const response = await fetch(`${API_URL}/products/`, {
         method: 'POST',
         headers: {
           'Content-Type': 'multipart/form-data',
@@ -168,6 +205,7 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
       const data = await response.json();
       Alert.alert('Success', 'Product added successfully');
       resetForm();
+      onSave(data); // Pass the newly created product back
       onClose();
     } catch (error) {
       console.error('Error saving product:', error);
@@ -177,19 +215,9 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
     }
   };
 
-  const extractImageName = (uri) => {
-    return uri.split('/').pop().split('?')[0]; // basic extraction
-  };
-  
-
   const handleCancel = () => {
     resetForm();
     onClose();
-  };
-
-  const handleSelectImage = (image) => {
-    setSelectedImage(image.url);
-    setImageModalVisible(false);
   };
 
   const handlePickImageFromGallery = () => {
@@ -245,9 +273,8 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
                   source={{ uri: selectedImage }} 
                   style={styles.imagePreview}
                   onError={() => {
-                    Alert.alert("Error", "Failed to load image from URL. Please try another URL.");
-                    setImage(null);
-                    setImageUrl('');
+                    Alert.alert("Error", "Failed to load image. Please try another.");
+                    setSelectedImage(null);
                   }}
                 />
               ) : (
@@ -265,21 +292,7 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
               >
                 <Text style={styles.imageButtonText}>Choose Image</Text>
               </TouchableOpacity>
-              
-              {/* <Text style={styles.orText}>OR</Text>
-              
-              <View style={styles.urlContainer}>
-                <TextInput
-                  style={styles.urlInput}
-                  placeholder="Paste image URL"
-                  value={imageUrl}
-                  onChangeText={(text) => {
-                    setImageUrl(text);
-                    if (text) setImage(null);
-                  }}
-                />
-              </View>*/}
-              </View> 
+            </View> 
             
             <TextInput
               style={styles.input}
@@ -303,18 +316,28 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
             </TouchableOpacity>
             
             {/* Subcategory Selection - Show only if category is selected */}
-            {categoryId && availableSubcategories.length > 0 && (
+            {categoryId && (
               <TouchableOpacity 
                 style={[styles.categorySelector, { marginTop: 10 }]}
                 onPress={() => setSubcategorySelectModalVisible(true)}
+                disabled={loadingSubcategories}
               >
-                <Text style={styles.selectorLabel}>
-                  {subcategoryId 
-                    ? availableSubcategories.find(s => s.id === subcategoryId)?.name
-                    : "Select Subcategory (Optional)"
-                  }
-                </Text>
-                <Text style={styles.dropdownEmoji}>🔽</Text>
+                {loadingSubcategories ? (
+                  <View style={{flexDirection: 'row', alignItems: 'center'}}>
+                    <ActivityIndicator size="small" color="#2e8b57" style={{marginRight: 10}} />
+                    <Text style={styles.selectorLabel}>Loading subcategories...</Text>
+                  </View>
+                ) : (
+                  <>
+                    <Text style={styles.selectorLabel}>
+                      {subcategoryId 
+                        ? subcategories.find(s => s.id === subcategoryId)?.name
+                        : "Select Subcategory (Optional)"
+                      }
+                    </Text>
+                    <Text style={styles.dropdownEmoji}>🔽</Text>
+                  </>
+                )}
               </TouchableOpacity>
             )}
             
@@ -384,61 +407,29 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
           </ScrollView>
           
           <View style={styles.modalButtons}>
-            <TouchableOpacity style={styles.modalButton} onPress={handleCancel}>
+            <TouchableOpacity 
+              style={styles.modalButton} 
+              onPress={handleCancel}
+              disabled={isSubmitting}
+            >
               <Text style={styles.buttonText}>Cancel</Text>
             </TouchableOpacity>
             <TouchableOpacity 
-              style={[styles.modalButton, styles.saveButton]} 
+              style={[styles.modalButton, styles.saveButton, isSubmitting && styles.disabledButton]} 
               onPress={handleSave}
+              disabled={isSubmitting}
             >
-              <Text style={[styles.buttonText, styles.saveButtonText]}>Save</Text>
+              {isSubmitting ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Text style={[styles.buttonText, styles.saveButtonText]}>Save</Text>
+              )}
             </TouchableOpacity>
           </View>
         </View>
       </View>
       
-      {/* Image Selection Modal */}
-      <Modal
-        visible={imageModalVisible}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setImageModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, styles.imageModalContent]}>
-            <Text style={styles.modalTitle}>Select Image</Text>
-            
-            <ScrollView style={styles.imageGrid}>
-              <View style={styles.imagesRow}>
-                {imageOptions.map((image) => (
-                  <TouchableOpacity 
-                    key={image.id}
-                    style={styles.imageOption}
-                    onPress={() => handleSelectImage(image)}
-                  >
-                    <Image 
-                      source={{ uri: image.url }} 
-                      style={styles.optionImage}
-                    />
-                    <Text style={styles.imageLabel} numberOfLines={1}>
-                      {image.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </ScrollView>
-            
-            <TouchableOpacity 
-              style={styles.closeButton}
-              onPress={() => setImageModalVisible(false)}
-            >
-              <Text style={styles.closeButtonText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-      
-      {/* Category Selection Modal */}
+           {/* Category Selection Modal */}
       <Modal
         visible={categorySelectModalVisible}
         transparent={true}
@@ -473,11 +464,6 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
                       >
                         {cat.name}
                       </Text>
-                      {cat.subcategories && cat.subcategories.length > 0 && (
-                        <Text style={styles.subcategoriesCount}>
-                          {cat.subcategories.length} subcategories
-                        </Text>
-                      )}
                     </View>
                   </View>
                   {categoryId === cat.id && (
@@ -508,36 +494,47 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
           <View style={[styles.modalContent, styles.categoryModalContent]}>
             <Text style={styles.modalTitle}>Select Subcategory</Text>
             
-            <ScrollView style={styles.categoryList}>
-              {availableSubcategories.map(subcat => (
-                <TouchableOpacity
-                  key={subcat.id}
-                  style={[
-                    styles.categoryItem,
-                    subcategoryId === subcat.id && styles.selectedCategory
-                  ]}
-                  onPress={() => handleSubcategorySelect(subcat)}
-                >
-                  <View style={styles.categoryItemContent}>
-                    <Image 
-                      source={{ uri: subcat.image || 'https://via.placeholder.com/40' }} 
-                      style={styles.categoryItemImage} 
-                    />
-                    <Text 
-                      style={[
-                        styles.categoryText,
-                        subcategoryId === subcat.id && styles.selectedCategoryText
-                      ]}
-                    >
-                      {subcat.name}
-                    </Text>
-                  </View>
-                  {subcategoryId === subcat.id && (
-                    <Text style={styles.checkmark}>✓</Text>
-                  )}
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            {loadingSubcategories ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color="#2e8b57" />
+                <Text style={styles.loadingText}>Loading subcategories...</Text>
+              </View>
+            ) : subcategories.length === 0 ? (
+              <View style={styles.emptyStateContainer}>
+                <Text style={styles.emptyStateText}>No subcategories available for this category</Text>
+              </View>
+            ) : (
+              <ScrollView style={styles.categoryList}>
+                {subcategories.map(subcat => (
+                  <TouchableOpacity
+                    key={subcat.id}
+                    style={[
+                      styles.categoryItem,
+                      subcategoryId === subcat.id && styles.selectedCategory
+                    ]}
+                    onPress={() => handleSubcategorySelect(subcat)}
+                  >
+                    <View style={styles.categoryItemContent}>
+                      <Image 
+                        source={{ uri: subcat.image || 'https://via.placeholder.com/40' }} 
+                        style={styles.categoryItemImage} 
+                      />
+                      <Text 
+                        style={[
+                          styles.categoryText,
+                          subcategoryId === subcat.id && styles.selectedCategoryText
+                        ]}
+                      >
+                        {subcat.name}
+                      </Text>
+                    </View>
+                    {subcategoryId === subcat.id && (
+                      <Text style={styles.checkmark}>✓</Text>
+                    )}
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
             
             <View style={styles.modalButtons}>
               <TouchableOpacity 
@@ -568,226 +565,255 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
 const AddProduct = () => {
   const navigation = useNavigation();
   const [modalVisible, setModalVisible] = useState(false);
+  const [categories, setCategories] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [error, setError] = useState(null);
   
-  // Categories data with subcategories
-  const categories = [
-    {
-      id: '1',
-      name: 'Fruits & Vegetables',
-      isActive: true,
-      image: 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=500&auto=format',
-      subcategories: [
-        {
-          id: '1-1',
-          name: 'Fresh Fruits',
-          isActive: true,
-          image: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=500&auto=format'
-        },
-        {
-          id: '1-2',
-          name: 'Fresh Vegetables',
-          isActive: true,
-          image: 'https://images.unsplash.com/photo-1566385101042-1a0aa0c1268c?w=500&auto=format'
-        },
-        {
-          id: '1-3',
-          name: 'Organic Produce',
-          isActive: true,
-          image: 'https://images.unsplash.com/photo-1627631457335-d1041fd0cb8c?w=500&auto=format'
+  // Fetch categories from API
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        setCategoriesLoading(true);
+        const response = await fetch(`${API_URL}/categories/`);
+        
+        if (!response.ok) {
+          throw new Error(`HTTP error! Status: ${response.status}`);
         }
-      ]
-    },
-    {
-      id: '2',
-      name: 'Dairy & Breakfast',
-      isActive: true,
-      image: 'https://images.unsplash.com/photo-1495147466023-ac5c588e2e94?w=500&auto=format',
-      subcategories: [
-        {
-          id: '2-1',
-          name: 'Milk & Yogurt',
-          isActive: true,
-          image: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?w=500&auto=format'
-        },
-        {
-          id: '2-2',
-          name: 'Butter & Cheese',
-          isActive: true,
-          image: 'https://images.unsplash.com/photo-1486297678162-eb2a19b0a32d?w=500&auto=format'
-        },
-        {
-          id: '2-3',
-          name: 'Breakfast Cereals',
-          isActive: true,
-          image: 'https://images.unsplash.com/photo-1517747614396-d21a78b850e8?w=500&auto=format'
+        
+        const data = await response.json();
+        
+        // Transform API data
+        const transformedCategories = data.map(cat => ({
+          id: cat.id.toString(),
+          name: cat.name,
+          isActive: cat.is_active,
+          image: cat.image ? 
+            (cat.image.startsWith('/media') ? `${API_URL}${cat.image}` : cat.image) 
+            : 'https://via.placeholder.com/40'
+        }));
+        
+        setCategories(transformedCategories);
+        setError(null);
+      } catch (err) {
+        console.error('Error fetching categories:', err);
+        setError('Failed to load categories. Please try again later.');
+      } finally {
+        setCategoriesLoading(false);
+      }
+    };
+    
+    fetchCategories();
+  }, []);
+  
+  // Fetch products from API
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        setProductsLoading(true);
+        const response = await fetch(`${API_URL}/products/`);
+        
+        if (!response.ok) {
+          throw new Error(`HTTP error! Status: ${response.status}`);
         }
-      ]
-    },
-    {
-      id: '3',
-      name: 'Snacks & Beverages',
-      isActive: false,
-      image: 'https://images.unsplash.com/photo-1621939514649-280e2ee25f60?w=500&auto=format',
-      subcategories: [
-        {
-          id: '3-1',
-          name: 'Chips & Crisps',
-          isActive: true,
-          image: 'https://images.unsplash.com/photo-1613919113683-8a397179b495?w=500&auto=format'
-        },
-        {
-          id: '3-2',
-          name: 'Soft Drinks',
-          isActive: true,
-          image: 'https://images.unsplash.com/photo-1527960471264-932f39eb5846?w=500&auto=format'
-        },
-        {
-          id: '3-3',
-          name: 'Juices',
-          isActive: true,
-          image: 'https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=500&auto=format'
-        }
-      ]
-    },
-    {
-      id: '4',
-      name: 'Bakery & Desserts',
-      isActive: true,
-      image: 'https://images.unsplash.com/photo-1483695028939-5bb13f8648b0?w=500&auto=format',
-      subcategories: [
-        {
-          id: '4-1',
-          name: 'Bread & Buns',
-          isActive: true,
-          image: 'https://images.unsplash.com/photo-1549931319-a545dcf3bc73?w=500&auto=format'
-        },
-        {
-          id: '4-2',
-          name: 'Cakes & Pastries',
-          isActive: true,
-          image: 'https://images.unsplash.com/photo-1517427677506-ade074eb1432?w=500&auto=format'
-        }
-      ]
-    },
-    {
-      id: '5',
-      name: 'Packaged Foods',
-      isActive: true,
-      image: 'https://images.unsplash.com/photo-1626897573530-335b992d1678?w=500&auto=format',
-      subcategories: []
-    }
-  ];
-
-  // Updated products with category and subcategory info
-  const [products, setProducts] = useState([
-    { 
-      id: '101', 
-      name: 'Apples', 
-      isActive: true, 
-      price: 120, 
-      discountPrice: 99, 
-      image: 'https://images.unsplash.com/photo-1568702846914-96b305d2aaeb?w=500&auto=format',
-      categoryId: '1',
-      subcategoryId: '1-1',
-      categoryName: 'Fruits & Vegetables',
-      subcategoryName: 'Fresh Fruits',
-      description: 'Fresh red apples from Himachal Pradesh'
-    },
-    { 
-      id: '102', 
-      name: 'Bananas', 
-      isActive: true, 
-      price: 60, 
-      discountPrice: 55, 
-      image: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=500&auto=format',
-      categoryId: '1',
-      subcategoryId: '1-1',
-      categoryName: 'Fruits & Vegetables',
-      subcategoryName: 'Fresh Fruits',
-      description: 'Organic bananas'
-    },
-    { 
-      id: '103', 
-      name: 'Tomatoes', 
-      isActive: false, 
-      price: 40, 
-      discountPrice: 35, 
-      image: 'https://images.unsplash.com/photo-1592924357229-a41f1e32e3db?w=500&auto=format',
-      categoryId: '1',
-      subcategoryId: '1-2',
-      categoryName: 'Fruits & Vegetables',
-      subcategoryName: 'Fresh Vegetables',
-      description: 'Farm fresh tomatoes'
-    },
-    { 
-      id: '201', 
-      name: 'Milk', 
-      isActive: true, 
-      price: 60, 
-      discountPrice: 55, 
-      image: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?w=500&auto=format',
-      categoryId: '2',
-      subcategoryId: '2-1',
-      categoryName: 'Dairy & Breakfast',
-      subcategoryName: 'Milk & Yogurt',
-      description: 'Full cream milk (1 liter)'
-    },
-    { 
-      id: '401', 
-      name: 'Bread', 
-      isActive: true, 
-      price: 40, 
-      discountPrice: 35, 
-      image: 'https://images.unsplash.com/photo-1549931319-a545dcf3bc73?w=500&auto=format',
-      categoryId: '4',
-      subcategoryId: '4-1',
-      categoryName: 'Bakery & Desserts',
-      subcategoryName: 'Bread & Buns',
-      description: 'Whole wheat bread'
-    }
-  ]);
+        
+        const data = await response.json();
+        
+        // Transform API data
+        const transformedProducts = await Promise.all(data.map(async (prod) => {
+          // Get category name
+          let categoryName = '';
+          let subcategoryName = '';
+          
+          try {
+            if (prod.category_id) {
+              const catResponse = await fetch(`${API_URL}/categories/${prod.category_id}/`);
+              if (catResponse.ok) {
+                const catData = await catResponse.json();
+                categoryName = catData.name;
+              }
+            }
+            
+            if (prod.subcategory_id) {
+              const subcatResponse = await fetch(`${API_URL}/subcategories/${prod.subcategory_id}/`);
+              if (subcatResponse.ok) {
+                const subcatData = await subcatResponse.json();
+                subcategoryName = subcatData.name;
+              }
+            }
+          } catch (err) {
+            console.error('Error fetching category/subcategory details:', err);
+          }
+          
+          // Handle image URL
+          let imageUrl = prod.image;
+          if (!imageUrl) {
+            try {
+              const imageResponse = await fetch(`${API_URL}/products/${prod.id}/images/`);
+              if (imageResponse.ok) {
+                const imageData = await imageResponse.json();
+                if (Array.isArray(imageData) && imageData.length > 0) {
+                  imageUrl = imageData[0].image;
+                  if (imageUrl && imageUrl.startsWith('/media')) {
+                    imageUrl = `${API_URL}${imageUrl}`;
+                  }
+                }
+              }
+            } catch (err) {
+              console.error('Error fetching product image:', err);
+            }
+          } else if (imageUrl && imageUrl.startsWith('/media')) {
+            imageUrl = `${API_URL}${imageUrl}`;
+          }
+          
+          return {
+            id: prod.id.toString(),
+            name: prod.name,
+            price: prod.price,
+            discount_price: prod.discount_price,
+            description: prod.description,
+            category_id: prod.category_id?.toString(),
+            subcategory_id: prod.subcategory_id?.toString(),
+            is_active: prod.is_active,
+            image: imageUrl || 'https://via.placeholder.com/50',
+            category_name: categoryName,
+            subcategory_name: subcategoryName
+          };
+        }));
+        
+        setProducts(transformedProducts);
+        setError(null);
+      } catch (err) {
+        console.error('Error fetching products:', err);
+        setError('Failed to load products. Please try again later.');
+      } finally {
+        setProductsLoading(false);
+        setLoading(false);
+      }
+    };
+    
+    fetchProducts();
+  }, []);
 
   const handleAddProduct = (newProduct) => {
-    setProducts([...products, newProduct]);
+    // Refresh the products list after adding a new product
+    setProducts(prevProducts => [newProduct, ...prevProducts]);
   };
 
   const handleProductSelect = (product) => {
     navigation.navigate('EditProduct', {
       product: product,
-      categoryId: product.categoryId,
-      subcategoryId: product.subcategoryId
+      categoryId: product.category_id,
+      subcategoryId: product.subcategory_id
     });
   };
 
-  const handleToggleStatus = (productId) => {
-    setProducts(products.map(product => 
-      product.id === productId 
-        ? { ...product, isActive: !product.isActive } 
-        : product
-    ));
+  const handleToggleStatus = async (productId) => {
+    try {
+      // Find the product to toggle
+      const productToUpdate = products.find(p => p.id === productId);
+      if (!productToUpdate) return;
+      
+      // Optimistically update UI
+      const updatedProducts = products.map(p => 
+        p.id === productId ? { ...p, is_active: !p.is_active } : p
+      );
+      setProducts(updatedProducts);
+      
+      // Update on the server
+      const response = await fetch(`${API_URL}/products/${productId}/`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ is_active: !productToUpdate.is_active }),
+      });
+      
+      if (!response.ok) {
+        // Revert the change if the server update fails
+        setProducts(products);
+        throw new Error(`Failed to update product status: ${response.statusText}`);
+      }
+      
+    } catch (err) {
+      console.error('Error updating product status:', err);
+      Alert.alert('Error', 'Failed to update product status');
+    }
   };
+
+  if (loading) {
+    return (
+      <View style={styles.container}>
+        <Header 
+          title="Manage Products" 
+          onMenuPress={() => navigation.openDrawer()}
+        />
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#2e8b57" />
+          <Text style={styles.loadingText}>Loading products...</Text>
+        </View>
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={styles.container}>
+        <Header 
+          title="Manage Products" 
+          onMenuPress={() => navigation.openDrawer()}
+        />
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorText}>{error}</Text>
+          <TouchableOpacity 
+            style={styles.retryButton}
+            onPress={() => {
+              setLoading(true);
+              // Reload the page
+              navigation.replace('AddProduct');
+            }}
+          >
+            <Text style={styles.retryButtonText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
-      <Header title="Manage Products" 
-      onMenuPress={() => navigation.openDrawer()}
-      // showBackButton={true}
-      // onBackPress={() => navigation.goBack()}
-      // onMenuPress={() => {}} 
+      <Header 
+        title="Manage Products" 
+        onMenuPress={() => navigation.openDrawer()}
       />
       
-      <FlatList
-        data={products}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <ProductCard 
-            product={item} 
-            onPress={handleProductSelect}
-            onToggleStatus={handleToggleStatus}
-          />
-        )}
-        contentContainerStyle={styles.productsList}
-      />
+      {products.length === 0 ? (
+        <View style={styles.emptyStateContainer}>
+          <Text style={styles.emptyStateText}>No products found</Text>
+          <Text style={styles.emptyStateSubText}>Add your first product to get started</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={products}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <ProductCard 
+              product={item} 
+              onPress={handleProductSelect}
+              onToggleStatus={handleToggleStatus}
+            />
+          )}
+          contentContainerStyle={styles.productsList}
+          refreshing={productsLoading}
+          onRefresh={() => {
+            setProductsLoading(true);
+            // Reload products
+            navigation.replace('AddProduct');
+          }}
+        />
+      )}
       
       <TouchableOpacity 
         style={styles.addButton} 
@@ -871,7 +897,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     backgroundColor: '#f5f5f5',
   },
-  statusIndicator: {
+    statusIndicator: {
     width: 12,
     height: 12,
     borderRadius: 6,
@@ -900,6 +926,7 @@ const styles = StyleSheet.create({
   },
   emojiIcon: {
     fontSize: 18,
+    color: '#fff',
   },
   
   // Modal styles
@@ -1057,40 +1084,16 @@ const styles = StyleSheet.create({
   saveButton: {
     backgroundColor: '#2e8b57',
   },
+  disabledButton: {
+    backgroundColor: '#a0c9b6',
+    opacity: 0.7,
+  },
   buttonText: {
     fontWeight: '600',
     color: '#333',
   },
   saveButtonText: {
     color: '#fff',
-  },
-  
-  // Image modal styles
-  imageModalContent: {
-    maxHeight: '70%',
-  },
-  imageGrid: {
-    maxHeight: 300,
-  },
-  imagesRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-  imageOption: {
-    width: '48%',
-    marginBottom: 15,
-    alignItems: 'center',
-  },
-  optionImage: {
-    width: 100,
-    height: 100,
-    borderRadius: 10,
-    marginBottom: 5,
-  },
-  imageLabel: {
-    fontSize: 12,
-    textAlign: 'center',
   },
   
   // Category modal styles
@@ -1155,6 +1158,59 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#333',
   },
+  
+  // Loading and error states
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: '#555',
+    textAlign: 'center',
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  errorText: {
+    fontSize: 16,
+    color: '#d9534f',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  retryButton: {
+    backgroundColor: '#3498db',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 5,
+  },
+  retryButtonText: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+  emptyStateContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  emptyStateText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#555',
+    marginBottom: 10,
+  },
+  emptyStateSubText: {
+    fontSize: 14,
+    color: '#888',
+    textAlign: 'center',
+  }
 });
 
 export default AddProduct;

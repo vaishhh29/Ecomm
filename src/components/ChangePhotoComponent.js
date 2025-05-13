@@ -18,7 +18,7 @@ import axios from 'axios';
 const profilePlaceholder = require('./../assets/profile2.png');
 const shopPlaceholder = require('./../assets/shop.png');
 
-const UPLOAD_URL = 'https://api.capture360.ai/ecomapp/upload/';
+const UPLOAD_URL = 'https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/upload/';
 
 const ChangePhotoComponent = ({ visible, onClose, photoType, currentImage, onPhotoUpdated }) => {
   const [loading, setLoading] = useState(false);

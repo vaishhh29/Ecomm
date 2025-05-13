@@ -10,12 +10,16 @@ import {
   ScrollView,
   Switch,
   Platform,
-  Modal
+  Modal,
+  Image
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import axios from 'axios';
+import { useAuth } from '../context/AuthContext';
+import { launchImageLibrary } from 'react-native-image-picker';
 
-const API_URL = 'https://api.capture360.ai/ecomapp/profiles/';
+const API_URL = 'https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/profiles/';
+const CATEGORIES_API_URL = 'https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/categories/';
 
 const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
   const [loading, setLoading] = useState(false);
@@ -23,12 +27,52 @@ const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
   const [errors, setErrors] = useState({});
   const [showOpeningPicker, setShowOpeningPicker] = useState(false);
   const [showClosingPicker, setShowClosingPicker] = useState(false);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [availableCategories, setAvailableCategories] = useState([]);
+  const [loadingCategories, setLoadingCategories] = useState(false);
+  const { user } = useAuth();
+  const [userId, setUserId] = useState(user?.id || null);
+  const [selectedImage, setSelectedImage] = useState(null);
 
   useEffect(() => {
     if (initialData) {
       setFormData(initialData);
+      // If there's an existing profile image in initialData, set it as selectedImage
+      if (initialData.profileImage) {
+        setSelectedImage(initialData.profileImage);
+      }
     }
+    fetchCategories();
   }, [initialData]);
+
+  const fetchCategories = async () => {
+    try {
+      setLoadingCategories(true);
+      console.log('Fetching categories from:', CATEGORIES_API_URL);
+      const response = await axios.get(CATEGORIES_API_URL);
+      
+      if (response.data) {
+        console.log('Categories fetched successfully:', response.data);
+        
+        // Transform the data to ensure consistent format
+        const formattedCategories = response.data.map(category => ({
+          id: category.id,
+          name: category.name,
+          image: category.image,
+          is_active: category.is_active
+        }));
+        
+        setAvailableCategories(formattedCategories);
+        console.log('Formatted categories:', formattedCategories);
+      } else {
+        console.log('No categories data in response');
+      }
+    } catch (error) {
+      console.error('Error fetching categories:', error);
+    } finally {
+      setLoadingCategories(false);
+    }
+  };
 
   const validateForm = () => {
     const newErrors = {};
@@ -84,42 +128,210 @@ const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
     }
   };
 
-  const handleSubmit = async () => {
-    if (!validateForm()) return;
+  // Function to handle category selection
+  const handleCategorySelect = (category) => {
+    console.log('Selected category:', category);
     
-    try {
-      setLoading(true);
-      
-      // Prepare data for API
-      const dataToUpdate = {
-        shop_name: formData.shopName,
-        phone_number: formData.mobile,
-        email: formData.email,
-        latitude: parseFloat(formData.latitude) || null,
-        longitude: parseFloat(formData.longitude) || null,
-        opening_time: `${formData.openingTime}:00`,
-        closing_time: `${formData.closingTime}:00`,
-        delivers_orders: formData.deliverOrder,
-        category: parseInt(formData.category) || null,
-      };
-
-      const response = await axios.put(API_URL, dataToUpdate);
-      
-      if (response.status === 200) {
-        Alert.alert('Success', 'Profile updated successfully');
-        // Call the parent callback with updated data
-        onSave(formData);
-        onClose();
-      } else {
-        throw new Error('Failed to update profile');
-      }
-    } catch (error) {
-      console.error('Update profile error:', error);
-      Alert.alert('Error', 'Failed to update profile. Please try again.');
-    } finally {
-      setLoading(false);
+    if (category) {
+      // Store the entire category object
+      setFormData({
+        ...formData,
+        category: category
+      });
+    } else {
+      setFormData({
+        ...formData,
+        category: null
+      });
     }
+    setShowCategoryModal(false);
   };
+
+  // Function to get category name for display
+  const getCategoryName = () => {
+    console.log('Getting category name for:', formData.category);
+    
+    if (!formData.category) return 'Not selected';
+    
+    // If category is an object with name property
+    if (typeof formData.category === 'object' && formData.category.name) {
+      return formData.category.name;
+    }
+    
+    // If category is just an ID, find the name from available categories
+    if (availableCategories.length > 0) {
+      let categoryId;
+      
+      // Handle different formats of category data
+      if (typeof formData.category === 'string') {
+        categoryId = parseInt(formData.category);
+      } else if (typeof formData.category === 'number') {
+        categoryId = formData.category;
+      }
+      
+      if (categoryId) {
+        const category = availableCategories.find(cat => cat.id === categoryId);
+        if (category) return category.name;
+      }
+    }
+    
+    return formData.category.toString(); // Fallback to showing the ID if name not found
+  };
+
+  const handlePickImageFromGallery = () => {
+    const options = {
+      mediaType: 'photo',
+      maxWidth: 500,
+      maxHeight: 500,
+      quality: 0.7,
+    };
+  
+    launchImageLibrary(options, (response) => {
+      if (response.didCancel) {
+        console.log('User cancelled image picker');
+      } else if (response.errorCode) {
+        Alert.alert('Error', response.errorMessage);
+      } else if (response.assets && response.assets.length > 0) {
+        const uri = response.assets[0].uri;
+        const type = response.assets[0].type || 'image/jpeg';
+        const name = response.assets[0].fileName || 'profile_image.jpg';
+        
+        console.log('Selected image:', uri);
+        
+        // Update both state variables
+        setSelectedImage(uri);
+        setFormData({
+          ...formData,
+          profileImage: uri,
+          profileImageType: type,
+          profileImageName: name
+        });
+      } else {
+        Alert.alert('Error', 'No image selected. Please try again.');
+      }
+    });
+  };
+
+  const handleSubmit = async () => {
+  if (!validateForm()) return;
+
+  try {
+    setLoading(true);
+
+    // Extract category ID properly
+    let categoryId = null;
+    if (formData.category) {
+      if (typeof formData.category === 'object' && formData.category.id) {
+        categoryId = formData.category.id;
+      } else if (typeof formData.category === 'string') {
+        categoryId = parseInt(formData.category);
+      } else if (typeof formData.category === 'number') {
+        categoryId = formData.category;
+      }
+    }
+
+    console.log('Saving with category ID:', categoryId);
+
+    // Prepare data for API
+    const dataToUpdate = new FormData();
+    dataToUpdate.append('shop_name', formData.shopName);
+    dataToUpdate.append('phone_number', formData.mobile);
+    dataToUpdate.append('email', formData.email);
+    
+    if (formData.latitude) {
+      dataToUpdate.append('latitude', parseFloat(formData.latitude) || '');
+    }
+    
+    if (formData.longitude) {
+      dataToUpdate.append('longitude', parseFloat(formData.longitude) || '');
+    }
+    
+    dataToUpdate.append('opening_time', `${formData.openingTime}:00`);
+    dataToUpdate.append('closing_time', `${formData.closingTime}:00`);
+    dataToUpdate.append('delivers_orders', formData.deliverOrder ? 'true' : 'false');
+    
+    if (categoryId !== null) {
+      dataToUpdate.append('category', categoryId);
+    }
+
+    if (userId) {
+      dataToUpdate.append('employee', userId);
+    }
+
+    // Append the image if it exists
+    if (formData.profileImage) {
+      const imageUri = formData.profileImage;
+      const imageName = formData.profileImageName || 'profile_image.jpg';
+      const imageType = formData.profileImageType || 'image/jpeg';
+      
+      console.log('Appending image to form data:', {
+        uri: imageUri,
+        name: imageName,
+        type: imageType
+      });
+      
+      dataToUpdate.append('profile_image', {
+        uri: imageUri,
+        name: imageName,
+        type: imageType
+      });
+    }
+
+    console.log('Data to update:', dataToUpdate);
+
+    // Check if profileId exists to determine if it's an update or create
+    const profileId = formData.id; // Assuming formData contains the profile ID
+    let response;
+    
+    if (profileId) {
+      // Update existing profile
+      console.log(`Updating profile with ID ${profileId}`);
+      response = await axios.put(`${API_URL}${profileId}/`, dataToUpdate, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+    } else {
+      // Create new profile
+      console.log('Creating new profile');
+      response = await axios.post(`${API_URL}create/`, dataToUpdate, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+    }
+
+    console.log('API Response:', response);
+
+    if (response.status === 200 || response.status === 201) {
+      Alert.alert('Success', 'Profile saved successfully');
+      // Call the parent callback with updated data
+      onSave(response.data); // Assuming the response contains the new or updated profile data
+      onClose();
+    } else {
+      throw new Error('Failed to save profile');
+    }
+  } catch (error) {
+    console.error('Save profile error:', error);
+    if (error.response) {
+      // The request was made and the server responded with a status code
+      // that falls out of the range of 2xx
+      console.error('Server response data:', error.response.data);
+      Alert.alert('Error', `Failed to save profile: ${JSON.stringify(error.response.data) || 'Please try again.'}`);
+    } else if (error.request) {
+      // The request was made but no response was received
+      console.error('No response received:', error.request);
+      Alert.alert('Error', 'No response received from the server. Please try again.');
+    } else {
+      // Something happened in setting up the request that triggered an Error
+      console.error('Error setting up request:', error.message);
+      Alert.alert('Error', 'An error occurred while setting up the request. Please try again.');
+    }
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   return (
     <Modal
@@ -156,13 +368,13 @@ const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
               
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Category</Text>
-                <TextInput
-                  style={styles.input}
-                  value={formData.category}
-                  onChangeText={(text) => handleChange('category', text)}
-                  placeholder="Enter category"
-                  keyboardType="numeric"
-                />
+                <TouchableOpacity 
+                  style={styles.categorySelector}
+                  onPress={() => setShowCategoryModal(true)}
+                >
+                  <Text style={styles.categorySelectorText}>{getCategoryName()}</Text>
+                  <Text style={styles.dropdownIcon}>▼</Text>
+                </TouchableOpacity>
               </View>
               
               <Text style={styles.subsectionTitle}>Business Hours</Text>
@@ -210,7 +422,7 @@ const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
                         date.setMinutes(parseInt(minutes, 10));
                         return date;
                       })()}
-                      mode="time"
+                                            mode="time"
                       is24Hour={true}
                       display="default"
                       onChange={(event, selectedTime) => handleTimeChange(event, selectedTime, 'closingTime')}
@@ -252,6 +464,34 @@ const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
                   thumbColor={formData.deliverOrder ? "#0066cc" : "#f4f3f4"}
                   ios_backgroundColor="#d1d1d1"
                 />
+              </View>
+
+              {/* Profile Image Section */}
+              <View style={styles.imageSection}>
+                <Text style={styles.inputLabel}>Profile Image</Text>
+                
+                {/* Display the selected image */}
+                {selectedImage ? (
+                  <View style={styles.imagePreviewContainer}>
+                    <Image
+                      source={{ uri: selectedImage }}
+                      style={styles.profileImage}
+                      resizeMode="cover"
+                    />
+                  </View>
+                ) : (
+                  <View style={styles.noImageContainer}>
+                    <Text style={styles.noImageText}>No image selected</Text>
+                  </View>
+                )}
+                
+                {/* Image selection button */}
+                <TouchableOpacity 
+                  onPress={handlePickImageFromGallery} 
+                  style={styles.imageSelector}
+                >
+                  <Text style={styles.imageSelectorText}>Select Profile Image 📸</Text>
+                </TouchableOpacity>
               </View>
             </View>
             
@@ -333,6 +573,96 @@ const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
           </View>
         </View>
       </View>
+
+      {/* Category Selection Modal */}
+      <Modal
+        visible={showCategoryModal}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setShowCategoryModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.categoryModalContainer}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select Category</Text>
+              <TouchableOpacity onPress={() => setShowCategoryModal(false)} style={styles.closeButton}>
+                <Text style={styles.closeButtonText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            
+            {loadingCategories ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color="#0066cc" />
+                <Text style={styles.loadingText}>Loading categories...</Text>
+              </View>
+            ) : availableCategories.length === 0 ? (
+              <View style={styles.emptyContainer}>
+                <Text style={styles.emptyText}>No categories available</Text>
+              </View>
+            ) : (
+              <ScrollView style={styles.categoryList}>
+                {availableCategories.map(category => {
+                  // Check if the current category is selected
+                  let isSelected = false;
+                  
+                  if (formData.category) {
+                    if (typeof formData.category === 'object' && formData.category.id) {
+                      isSelected = formData.category.id === category.id;
+                    } else if (typeof formData.category === 'string') {
+                      isSelected = parseInt(formData.category) === category.id;
+                    } else if (typeof formData.category === 'number') {
+                      isSelected = formData.category === category.id;
+                    }
+                  }
+                  
+                  return (
+                    <TouchableOpacity
+                      key={category.id}
+                      style={[
+                        styles.categoryItem,
+                        isSelected && styles.selectedCategoryItem
+                      ]}
+                      onPress={() => handleCategorySelect(category)}
+                    >
+                      <Text 
+                        style={[
+                          styles.categoryItemText,
+                          isSelected && styles.selectedCategoryItemText
+                        ]}
+                      >
+                        {category.name}
+                      </Text>
+                      {isSelected && (
+                        <Text style={styles.checkmark}>✓</Text>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            )}
+            
+            <View style={styles.modalButtonsContainer}>
+              <TouchableOpacity 
+                style={styles.modalButton}
+                onPress={() => setShowCategoryModal(false)}
+              >
+                <Text style={styles.modalButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              
+              {formData.category && (
+                <TouchableOpacity 
+                  style={[styles.modalButton, styles.clearButton]}
+                  onPress={() => {
+                    handleCategorySelect(null); // Clear the selection
+                  }}
+                >
+                  <Text style={styles.clearButtonText}>Clear Selection</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Modal>
   );
 };
@@ -352,6 +682,18 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 500,
     maxHeight: '90%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  categoryModalContainer: {
+    backgroundColor: 'white',
+    borderRadius: 10,
+    padding: 20,
+    width: '90%',
+    maxHeight: '70%',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
@@ -488,6 +830,144 @@ const styles = StyleSheet.create({
   },
   submitButtonText: {
     color: 'white',
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  // Category selector styles
+  categorySelector: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 8,
+    padding: 12,
+    backgroundColor: '#fafafa',
+  },
+  categorySelectorText: {
+    fontSize: 16,
+    color: '#333',
+  },
+  dropdownIcon: {
+    fontSize: 12,
+    color: '#666',
+  },
+  // Category modal styles
+  loadingContainer: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: '#555',
+    textAlign: 'center',
+  },
+  emptyContainer: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 16,
+    color: '#666',
+    textAlign: 'center',
+  },
+  categoryList: {
+    maxHeight: 300,
+  },
+  categoryItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+  },
+  selectedCategoryItem: {
+    backgroundColor: '#e6f2ff',
+  },
+  categoryItemText: {
+    fontSize: 16,
+    color: '#333',
+  },
+  selectedCategoryItemText: {
+    fontWeight: '600',
+    color: '#0066cc',
+  },
+  checkmark: {
+    fontSize: 18,
+    color: '#0066cc',
+  },
+  modalButtonsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 15,
+  },
+    modalButton: {
+    flex: 1,
+    backgroundColor: '#f0f0f0',
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderRadius: 5,
+    marginHorizontal: 5,
+  },
+  modalButtonText: {
+    fontWeight: '600',
+    color: '#333',
+  },
+  clearButton: {
+    backgroundColor: '#ffeeee',
+  },
+  clearButtonText: {
+    fontWeight: '600',
+    color: '#cc0000',
+  },
+  // Image section styles
+  imageSection: {
+    marginTop: 15,
+    marginBottom: 15,
+    alignItems: 'center',
+  },
+  imagePreviewContainer: {
+    marginBottom: 15,
+    alignItems: 'center',
+  },
+  profileImage: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    borderWidth: 2,
+    borderColor: '#ddd',
+  },
+  noImageContainer: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: '#f0f0f0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 15,
+    borderWidth: 2,
+    borderColor: '#ddd',
+    borderStyle: 'dashed',
+  },
+  noImageText: {
+    color: '#999',
+    fontSize: 14,
+    textAlign: 'center',
+    padding: 10,
+  },
+  imageSelector: {
+    backgroundColor: '#3498db',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 5,
+    marginBottom: 15,
+    alignItems: 'center',
+  },
+  imageSelectorText: {
+    color: '#fff',
     fontSize: 16,
     fontWeight: '500',
   },

@@ -19,7 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../context/AuthContext';
 
 // Fix API URL to be consistent throughout the code
-const API_URL = 'https://api.capture360.ai/ecomapp';
+const API_URL = 'https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp';
 
 const ProductList = ({ route }) => {
   const navigation = useNavigation();
@@ -48,7 +48,7 @@ const ProductList = ({ route }) => {
   console.log("User from AuthContext:", user); // Debugging log
   
   const DEFAULT_IMAGE = 'https://via.placeholder.com/150'; // Default image URL
-  const API_URL_PRO = 'https://api.capture360.ai/ecomapp/profiles/';
+  const API_URL_PRO = 'https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/profiles/';
 
   // Debug logging for route params
   useEffect(() => {
@@ -207,7 +207,7 @@ const ProductList = ({ route }) => {
       // Assume your API returns an array of images — update if the structure is different
       if (Array.isArray(data) && data.length > 0) {
         return data[0].image?.startsWith('/media') 
-          ? `https://api.capture360.ai${data[0].image}`
+          ? `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app/${data[0].image}`
           : data[0].image;
       }
     } catch (err) {
@@ -238,7 +238,7 @@ const ProductList = ({ route }) => {
         const transformedChildSubcategories = data.map(sub => {
           const imageUrl = sub.image
             ? (sub.image.startsWith('/media') 
-                ? `https://api.capture360.ai${sub.image}` 
+                ? `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app/${sub.image}` 
                 : sub.image)
             : DEFAULT_IMAGE; // Use fallback if no image is provided
   
@@ -266,8 +266,10 @@ const ProductList = ({ route }) => {
     fetchChildSubcategories();
   }, [selectedParentSubcategory]);
   
-  // Fetch products based on selected subcategory - FIXED VERSION
-  useEffect(() => {
+// Fetch products based on selected subcategory - FIXED VERSION
+// Fetch products based on selected subcategory - FIXED VERSION
+// Fetch products based on selected subcategory - FIXED VERSION
+useEffect(() => {
   const fetchProducts = async () => {
     if (!category || !category.id) {
       setProducts([]);
@@ -294,34 +296,23 @@ const ProductList = ({ route }) => {
       console.log(`Fetched products for category ${category.id}:`, data);
 
       // Transform the product data
-      const transformedProducts = await Promise.all(
-        data.map(async (prod) => {
-          let imageUrl = prod.image; // Default image URL
-          if (!imageUrl) {
-            // Fetch product images from the API
-            const imageResponse = await fetch(`${API_URL}/products/${prod.id}/images/`);
-            if (imageResponse.ok) {
-              const imageData = await imageResponse.json();
-              if (Array.isArray(imageData) && imageData.length > 0) {
-                imageUrl = imageData[0].image.startsWith('/media')
-                  ? `https://api.capture360.ai${imageData[0].image}`
-                  : imageData[0].image;
-              }
-            }
-          }
+      const transformedProducts = data.map(prod => {
+        // Construct the full image URL
+        const imageUrl = prod.image
+          ? `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app${prod.image}`
+          : DEFAULT_IMAGE; // Use fallback if no image is found
 
-          return {
-            id: prod.id ? prod.id.toString() : "",
-            name: prod.name || "",
-            categoryId: prod.category_id ? prod.category_id.toString() : "",
-            subcategoryId: prod.subcategory_id ? prod.subcategory_id.toString() : null,
-            isActive: Boolean(prod.is_active),
-            price: prod.price || 0,
-            discountPrice: prod.discount_price || 0,
-            image: imageUrl || DEFAULT_IMAGE, // Use fallback if no image is found
-          };
-        })
-      );
+        return {
+          id: prod.id ? prod.id.toString() : "",
+          name: prod.name || "",
+          categoryId: prod.category_id ? prod.category_id.toString() : "",
+          subcategoryId: prod.subcategory_id ? prod.subcategory_id.toString() : null,
+          isActive: Boolean(prod.is_active),
+          price: prod.price || 0,
+          discountPrice: prod.discount_price || 0,
+          image: imageUrl,
+        };
+      });
 
       console.log("Transformed products:", transformedProducts);
       setProducts(transformedProducts);
@@ -360,7 +351,9 @@ const ProductList = ({ route }) => {
   
   // Function to handle product selection
   const handleProductSelect = (product) => {
-    Alert.alert("Product Selected", `You selected ${product.name}`);
+    navigation.navigate('ProductVariants', {
+      product: productDetails || product
+    });
   };
   
   // Function to toggle product active status
@@ -493,7 +486,7 @@ const ProductList = ({ route }) => {
   const getSubcategoryImage = (subcategory) => {
     const imageUrl = subcategory.image
       ? (subcategory.image.startsWith('/media') 
-          ? `https://api.capture360.ai${subcategory.image}` 
+          ? `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app/${subcategory.image}` 
           : subcategory.image)
       : DEFAULT_IMAGE;
   
@@ -503,9 +496,9 @@ const ProductList = ({ route }) => {
   const getChildSubcategoryImage = (childSubcategory) => {
     const imageUrl = childSubcategory.image
       ? (childSubcategory.image.startsWith('/media') 
-          ? `https://api.capture360.ai${childSubcategory.image}` 
+          ? `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app/${childSubcategory.image}` 
           : childSubcategory.image)
-      : `https://api.capture360.ai/ecomapp/products/${childSubcategory.id}/images/`; // Fallback
+      : `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/products/${childSubcategory.id}/images/`; // Fallback
   
     console.log("Child Subcategory Image URL:", imageUrl); // Debugging
   return imageUrl;
@@ -621,6 +614,15 @@ const ProductList = ({ route }) => {
             ) : parentSubcategories.length === 0 ? (
               <View style={styles.emptyStateContainer}>
                 <Text style={styles.emptyStateText}>No categories available for {currentCategory.name}</Text>
+                <TouchableOpacity
+                     style={styles.addButton}
+                     onPress={() => {
+                       setSelectedParentSubcategory(null); // Adding at parent level
+                       setAddSubcategoryModalVisible(true);
+                     }}
+                   >
+                     <Text style={styles.addButtonText}>Add New Category</Text>
+                </TouchableOpacity>
               </View>
             ) : (
               <ScrollView 
@@ -682,6 +684,7 @@ const ProductList = ({ route }) => {
           key={product.id}
           style={styles.subcategoryItem1} // Use provided styles for product items
           onPress={() => handleProductSelect(product)}
+          onToggleStatus={handleToggleProductStatus}
         >
           <View style={styles.subcategoryImageContainer1}>
             <Image

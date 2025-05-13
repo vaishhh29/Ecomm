@@ -60,8 +60,8 @@ const Dashboard = ({ navigation }) => {
     setIsLoading(true);
     try {
       const response = await fetch(
-        'https://api.capture360.ai/ecomapp/get_all_order_items/',
-        // 'https://api.capture360.ai/ecomapp/get-orders-by-shopkeeper/?mobile={userMobile}',
+        'https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/get_all_order_items/',
+        // 'https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/get-orders-by-shopkeeper/?mobile={userMobile}',
       );
       
       if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
@@ -150,7 +150,7 @@ const Dashboard = ({ navigation }) => {
       const apiStatus = uiToApiStatusMap[uiStatus] || uiStatus;
       
       const response = await fetch(
-        `https://api.capture360.ai/ecomapp/update-order-status/`,
+        `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/update-order-status/`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -179,7 +179,7 @@ const Dashboard = ({ navigation }) => {
   const handleAcceptOrder = async (orderId, userId) => {
     try {
       await fetch(
-        `https://api.capture360.ai/ecomapp/orders/${orderId}/acceptt/?user_id=${userId}`,
+        `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/orders/${orderId}/acceptt/?user_id=${userId}`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' } }
       );
       
@@ -215,7 +215,7 @@ const Dashboard = ({ navigation }) => {
   const handleOrderExpire = (orderId) => {
     setOrders(orders.filter(order => order.id !== orderId));
     fetch(
-      `https://api.capture360.ai/ecomapp/update-order-status/`,
+      `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/update-order-status/`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
