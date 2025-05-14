@@ -20,8 +20,8 @@ const ProductCard = ({ product }) => {
       try {
         setLoading(true);
         const [productRes, imagesRes] = await Promise.all([
-          fetch(`https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/products/${product.id}/`),
-          fetch(`https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/products/${product.id}/images/`)
+          fetch(`https://api.capture360.ai//ecomapp/products/${product.id}/`),
+          fetch(`https://api.capture360.ai//ecomapp/products/${product.id}/images/`)
         ]);
   
         if (!productRes.ok || !imagesRes.ok) {
@@ -33,7 +33,7 @@ const ProductCard = ({ product }) => {
   
         // Assign image to productData if images are available
         if (imagesData.length > 0) {
-          productData.image = `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app/${imagesData[0].image}`;
+          productData.image = `https://api.capture360.ai/${imagesData[0].image}`;
         }
   
         setProductDetails(productData);

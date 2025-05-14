@@ -18,7 +18,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { useAuth } from '../context/AuthContext';
 
 // Fix API URL to be consistent throughout the code
-const API_URL = 'https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app/ecomapp';
+const API_URL = 'https://api.capture360.ai/ecomapp';
 
 const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory }) => {
   const [productName, setProductName] = useState('');

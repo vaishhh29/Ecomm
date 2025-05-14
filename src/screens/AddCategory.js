@@ -19,14 +19,14 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { useAuth } from '../context/AuthContext';
 
 
-const BASE_URL = 'https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp';
+const BASE_URL = 'https://api.capture360.ai//ecomapp';
 const DEFAULT_IMAGE = 'https://via.placeholder.com/150';
 
 const CategoryCard = ({ category, onPress, onToggleStatus }) => {
   // Format the image URL correctly
   const imageUrl = category.image 
     ? (category.image.startsWith('/media') 
-        ? `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//${category.image}` 
+        ? `https://api.capture360.ai//${category.image}` 
         : category.image)
     : DEFAULT_IMAGE;
 

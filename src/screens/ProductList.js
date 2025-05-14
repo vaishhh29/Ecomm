@@ -19,7 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../context/AuthContext';
 
 // Fix API URL to be consistent throughout the code
-const API_URL = 'https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp';
+const API_URL = 'https://api.capture360.ai//ecomapp';
 
 const ProductList = ({ route }) => {
   const navigation = useNavigation();
@@ -44,11 +44,11 @@ const ProductList = ({ route }) => {
   const [productsError, setProductsError] = useState(null);
   const [childSubcategoryImages, setChildSubcategoryImages] = useState({});
   const { user, loading: authLoading } = useAuth();
-
+  
   console.log("User from AuthContext:", user); // Debugging log
   
   const DEFAULT_IMAGE = 'https://via.placeholder.com/150'; // Default image URL
-  const API_URL_PRO = 'https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/profiles/';
+  const API_URL_PRO = 'https://api.capture360.ai//ecomapp/profiles/';
 
   // Debug logging for route params
   useEffect(() => {
@@ -207,7 +207,7 @@ const ProductList = ({ route }) => {
       // Assume your API returns an array of images — update if the structure is different
       if (Array.isArray(data) && data.length > 0) {
         return data[0].image?.startsWith('/media') 
-          ? `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app/${data[0].image}`
+          ? `https://api.capture360.ai/${data[0].image}`
           : data[0].image;
       }
     } catch (err) {
@@ -238,7 +238,7 @@ const ProductList = ({ route }) => {
         const transformedChildSubcategories = data.map(sub => {
           const imageUrl = sub.image
             ? (sub.image.startsWith('/media') 
-                ? `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app/${sub.image}` 
+                ? `https://api.capture360.ai/${sub.image}` 
                 : sub.image)
             : DEFAULT_IMAGE; // Use fallback if no image is provided
   
@@ -299,7 +299,7 @@ useEffect(() => {
       const transformedProducts = data.map(prod => {
         // Construct the full image URL
         const imageUrl = prod.image
-          ? `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app${prod.image}`
+          ? `https://api.capture360.ai${prod.image}`
           : DEFAULT_IMAGE; // Use fallback if no image is found
 
         return {
@@ -352,7 +352,7 @@ useEffect(() => {
   // Function to handle product selection
   const handleProductSelect = (product) => {
     navigation.navigate('ProductVariants', {
-      product: productDetails || product
+      product: product
     });
   };
   
@@ -486,7 +486,7 @@ useEffect(() => {
   const getSubcategoryImage = (subcategory) => {
     const imageUrl = subcategory.image
       ? (subcategory.image.startsWith('/media') 
-          ? `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app/${subcategory.image}` 
+          ? `https://api.capture360.ai/${subcategory.image}` 
           : subcategory.image)
       : DEFAULT_IMAGE;
   
@@ -496,9 +496,9 @@ useEffect(() => {
   const getChildSubcategoryImage = (childSubcategory) => {
     const imageUrl = childSubcategory.image
       ? (childSubcategory.image.startsWith('/media') 
-          ? `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app/${childSubcategory.image}` 
+          ? `https://api.capture360.ai/${childSubcategory.image}` 
           : childSubcategory.image)
-      : `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/products/${childSubcategory.id}/images/`; // Fallback
+      : `https://api.capture360.ai//ecomapp/products/${childSubcategory.id}/images/`; // Fallback
   
     console.log("Child Subcategory Image URL:", imageUrl); // Debugging
   return imageUrl;

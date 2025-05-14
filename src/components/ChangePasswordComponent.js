@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import axios from 'axios';
 
-const API_URL = 'https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/change-password/';
+const API_URL = 'https://api.capture360.ai//ecomapp/change-password/';
 
 const ChangePasswordComponent = ({ visible, onClose, userId }) => {
   const [loading, setLoading] = useState(false);

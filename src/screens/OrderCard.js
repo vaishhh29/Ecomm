@@ -68,7 +68,7 @@ const acceptOrderAPI = async (orderId, userId) => {
     const authToken = await getAuthToken();
     
     const response = await fetch(
-      `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/orders/${orderId}/acceptt/?user_id=${userId}`,
+      `https://api.capture360.ai//ecomapp/orders/${orderId}/acceptt/?user_id=${userId}`,
       {
         method: 'POST',
         headers: {
@@ -103,7 +103,7 @@ const denyOrderAPI = async (orderId, userId) => {
     const authToken = await getAuthToken();
     
     const response = await fetch(
-      `https://51ea-2401-4900-2585-af7f-e058-3d40-671a-3f8a.ngrok-free.app//ecomapp/orders/${orderId}/deny/?user_id=${userId}`,
+      `https://api.capture360.ai//ecomapp/orders/${orderId}/deny/?user_id=${userId}`,
       {
         method: 'POST',
         headers: {
