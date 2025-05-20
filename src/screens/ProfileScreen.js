@@ -630,7 +630,7 @@ const ProfileScreen = ({ navigation }) => {
           <View style={styles.infoSection}>
             {renderSectionHeader('Account Information', '🛡️')}
             
-            {renderInfoField('Role', 'Shop Owner', false, {iconName: '🏷️'})}
+            {/* {renderInfoField('Role', 'Shop Owner', false, {iconName: '🏷️'})} */}
             
             {renderInfoField('Verification Status', 
               formData.isVerified ? 'Verified' : 'Unverified', 

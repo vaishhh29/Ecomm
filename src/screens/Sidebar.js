@@ -17,8 +17,8 @@ const Sidebar = (props) => {
   const { logout, user } = useAuth();
 
   const menuItems = [
-    { name: 'ProfileScreen', label: 'Profile', icon: '👤' },
-    { name: 'DashboardScreen', label: 'Dashboard', icon: '📊' },
+    { name: 'DashboardScreen', label: 'Home', icon: '📊' },
+    // { name: 'ProfileScreen', label: 'Profile', icon: '👤' },
     { name: 'AddCategory', label: 'Categories', icon: '📁' },
     { name: 'AddProduct', label: 'Products', icon: '📦' },
     { name: 'AddStock', label: 'Stock', icon: '🏬' },
@@ -61,7 +61,8 @@ const Sidebar = (props) => {
   return (
     <DrawerContentScrollView {...props} contentContainerStyle={styles.drawerContent}>
       <View style={styles.sidebar}>
-        <View style={styles.profileContainer}>
+        <TouchableOpacity style={styles.profileContainer}
+        onPress={() => navigateToScreen("ProfileScreen")}>
           <View style={styles.profileHeader}>
             <Image
               source={require('../assets/profile1.png')}
@@ -74,14 +75,14 @@ const Sidebar = (props) => {
               <Text style={styles.profileDetail} numberOfLines={1}>
                 {user?.mobile || 'No mobile number'}
               </Text>
-              {user?.role && (
+              {/* {user?.role && (
                 <View style={styles.roleBadge}>
                   <Text style={styles.roleText}>{user.role}</Text>
                 </View>
-              )}
+              )} */}
             </View>
           </View>
-        </View>
+        </TouchableOpacity>
         
         <ScrollView style={styles.menuContainer}>
           {menuItems.map((item, index) => (

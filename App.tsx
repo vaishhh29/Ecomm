@@ -10,7 +10,7 @@ export default function App() {
        <StatusBar backgroundColor="#FFC300" barStyle="dark-content" />
       {/* <AppNavigator />  */}
       {/* <StatusBar backgroundColor="#FFC300" barStyle="dark-content" /> */}
-      <SafeAreaProvider  style={{ flex: 1, paddingTop: 15,backgroundColor: '#FFC300' }}>
+      <SafeAreaProvider  style={{ flex: 1, paddingTop: 18,backgroundColor: '#FFC300' }}>
         <AppNavigator />
       </SafeAreaProvider>
     </>

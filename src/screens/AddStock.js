@@ -147,15 +147,9 @@ const AddStock = () => {
             </TouchableOpacity>
           ) : null}
         </View>
-        <TouchableOpacity 
-          style={styles.refreshButton}
-          onPress={() => navigation.navigate('Dashboard')}
-        >
-          <Text style={styles.emojiIcon}>🔄</Text>
-        </TouchableOpacity>
       </View>
       
-      <FlatList
+      <FlatList 
         data={filteredProducts}
         keyExtractor={item => item.id}
         renderItem={({ item }) => (
