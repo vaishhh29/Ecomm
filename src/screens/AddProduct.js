@@ -19,7 +19,7 @@ import { useNavigation } from '@react-navigation/native';
 import { launchImageLibrary } from 'react-native-image-picker';
 
 // API URL
-const API_URL = 'https://api.capture360.ai/ecomapp';
+const API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom';
 
 // Product Card Component
 const ProductCard = ({ product, onPress, onToggleStatus }) => {

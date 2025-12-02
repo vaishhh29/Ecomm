@@ -1,5 +1,5 @@
 // Base URL for all API requests
-const BASE_URL = 'https://api.capture360.ai/';
+const BASE_URL = 'https://c75fa846dfac.ngrok-free.app/';
   
 // Headers for authentication
 const getHeaders = (token) => {

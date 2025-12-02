@@ -15,7 +15,7 @@ import {
 import { launchImageLibrary } from 'react-native-image-picker';
 
 // Fix API URL to be consistent throughout the code
-const API_URL = 'https://api.capture360.ai//ecomapp';
+const API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom';
 
 const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcategory }) => {
   const [name, setName] = useState('');

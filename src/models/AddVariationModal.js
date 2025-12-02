@@ -16,7 +16,7 @@ import {
 import { Picker } from '@react-native-picker/picker';
 
 // API URL constant
-const API_URL = 'https://api.capture360.ai//ecomapp';
+const API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom';
 
 const AddVariationModal = ({ 
   visible, 

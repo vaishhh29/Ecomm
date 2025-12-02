@@ -10,36 +10,55 @@ const LoginScreen = ({ navigation }) => {
   const { login } = useAuth();
   
   const handleLogin = async () => {
-    if (!mobileNumber.trim()) {
-      Alert.alert('Invalid Input', 'Please enter your mobile number');
-      return;
-    }
-    
-    if (!password.trim()) {
-      Alert.alert('Invalid Password', 'Please enter your password');
-      return;
-    }
-    
-    setIsLoading(true);
-    
-    try {
-      // Use the login function from AuthContext
-      const success = await login(mobileNumber, password);
-      
-      if (success) {
-        // If login is successful, navigate to dashboard
-        navigation.replace('DashboardScreen');
-      } else {
-        Alert.alert('Login Failed', 'Invalid credentials. Please try again.');
-        console.error('Login failed:', data.message);
+  if (!mobileNumber.trim()) {
+    Alert.alert('Invalid Input', 'Please enter your mobile number');
+    return;
+  }
+
+  if (!password.trim()) {
+    Alert.alert('Invalid Password', 'Please enter your password');
+    return;
+  }
+
+  setIsLoading(true);
+
+  try {
+    // login() must return { success, user }
+    const result = await login(mobileNumber, password);
+
+    if (result.success) {
+      const role = result.user?.role;
+      console.log("User role:", result.user?.role);  // ✅ FIXED
+      if (role === "shopkeeper") {
+    navigation.navigate("Main", {
+      screen: "MainStack",
+      params: {
+        screen: "DashboardScreen",
+      },
+    });
+  } else if (role === "customer") {
+    navigation.navigate("Main", {
+      screen: "MainStack",
+      params: {
+        screen: "ProductList",
+      },
+    });
+  }
+      else {
+        Alert.alert("Unknown role");
       }
-    } catch (error) {
-      Alert.alert('Error', 'Network error. Please check your connection and try again.');
-      console.error('Login error:', error);
-    } finally {
-      setIsLoading(false);
+      // navigation.replace('DashboardScreen');
+    } else {
+      Alert.alert('Login Failed', result.message || 'Invalid credentials. Please try again.');
     }
-  };
+  } catch (error) {
+    Alert.alert('Error', 'Network error. Please check your connection and try again.');
+    console.error('Login error:', error);
+  } finally {
+    setIsLoading(false);
+  }
+};
+
   
   const navigateToSignup = () => {
     navigation.navigate('Signup');

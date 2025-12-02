@@ -60,8 +60,8 @@ const Dashboard = ({ navigation }) => {
     setIsLoading(true);
     try {
       const response = await fetch(
-        'https://api.capture360.ai//ecomapp/get_all_order_items/',
-        // 'https://api.capture360.ai//ecomapp/get-orders-by-shopkeeper/?mobile={userMobile}',
+        `https://c75fa846dfac.ngrok-free.app/ecom/get_all_order_items/?user_id=${userId}`,
+        // 'https://c75fa846dfac.ngrok-free.app/ecom/get-orders-by-shopkeeper/?mobile={userMobile}',
       );
       
       if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
@@ -150,7 +150,7 @@ const Dashboard = ({ navigation }) => {
       const apiStatus = uiToApiStatusMap[uiStatus] || uiStatus;
       
       const response = await fetch(
-        `https://api.capture360.ai//ecomapp/update-order-status/`,
+        `https://c75fa846dfac.ngrok-free.app/ecom/update-order-status/`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -179,7 +179,7 @@ const Dashboard = ({ navigation }) => {
   const handleAcceptOrder = async (orderId, userId) => {
     try {
       await fetch(
-        `https://api.capture360.ai//ecomapp/orders/${orderId}/acceptt/?user_id=${userId}`,
+        `https://c75fa846dfac.ngrok-free.app/ecom/orders/${orderId}/acceptt/?user_id=${userId}`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' } }
       );
       
@@ -215,7 +215,7 @@ const Dashboard = ({ navigation }) => {
   const handleOrderExpire = (orderId) => {
     setOrders(orders.filter(order => order.id !== orderId));
     fetch(
-      `https://api.capture360.ai//ecomapp/update-order-status/`,
+      `https://c75fa846dfac.ngrok-free.app/ecom/update-order-status/`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

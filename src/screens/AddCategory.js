@@ -19,14 +19,14 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { useAuth } from '../context/AuthContext';
 
 
-const BASE_URL = 'https://api.capture360.ai//ecomapp';
+const BASE_URL = 'https://c75fa846dfac.ngrok-free.app/ecom';
 const DEFAULT_IMAGE = 'https://via.placeholder.com/150';
 
 const CategoryCard = ({ category, onPress, onToggleStatus }) => {
   // Format the image URL correctly
   const imageUrl = category.image 
     ? (category.image.startsWith('/media') 
-        ? `https://api.capture360.ai//${category.image}` 
+        ? `https://c75fa846dfac.ngrok-free.app/${category.image}` 
         : category.image)
     : DEFAULT_IMAGE;
 

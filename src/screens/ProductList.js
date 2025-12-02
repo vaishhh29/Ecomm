@@ -19,7 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../context/AuthContext';
 
 // Fix API URL to be consistent throughout the code
-const API_URL = 'https://api.capture360.ai//ecomapp';
+const API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom';
 
 const ProductList = ({ route }) => {
   const navigation = useNavigation();
@@ -48,7 +48,7 @@ const ProductList = ({ route }) => {
   console.log("User from AuthContext:", user); // Debugging log
   
   const DEFAULT_IMAGE = 'https://via.placeholder.com/150'; // Default image URL
-  const API_URL_PRO = 'https://api.capture360.ai//ecomapp/profiles/';
+  const API_URL_PRO = 'https://c75fa846dfac.ngrok-free.app/ecom/profiles/';
 
   // Debug logging for route params
   useEffect(() => {
@@ -207,7 +207,7 @@ const ProductList = ({ route }) => {
       // Assume your API returns an array of images — update if the structure is different
       if (Array.isArray(data) && data.length > 0) {
         return data[0].image?.startsWith('/media') 
-          ? `https://api.capture360.ai/${data[0].image}`
+          ? `https://c75fa846dfac.ngrok-free.app/${data[0].image}`
           : data[0].image;
       }
     } catch (err) {
@@ -238,7 +238,7 @@ const ProductList = ({ route }) => {
         const transformedChildSubcategories = data.map(sub => {
           const imageUrl = sub.image
             ? (sub.image.startsWith('/media') 
-                ? `https://api.capture360.ai/${sub.image}` 
+                ? `https://c75fa846dfac.ngrok-free.app/${sub.image}` 
                 : sub.image)
             : DEFAULT_IMAGE; // Use fallback if no image is provided
   
@@ -299,7 +299,7 @@ useEffect(() => {
       const transformedProducts = data.map(prod => {
         // Construct the full image URL
         const imageUrl = prod.image
-          ? `https://api.capture360.ai${prod.image}`
+          ? `https://c75fa846dfac.ngrok-free.app${prod.image}`
           : DEFAULT_IMAGE; // Use fallback if no image is found
 
         return {
@@ -486,7 +486,7 @@ useEffect(() => {
   const getSubcategoryImage = (subcategory) => {
     const imageUrl = subcategory.image
       ? (subcategory.image.startsWith('/media') 
-          ? `https://api.capture360.ai/${subcategory.image}` 
+          ? `https://c75fa846dfac.ngrok-free.app/${subcategory.image}` 
           : subcategory.image)
       : DEFAULT_IMAGE;
   
@@ -496,9 +496,9 @@ useEffect(() => {
   const getChildSubcategoryImage = (childSubcategory) => {
     const imageUrl = childSubcategory.image
       ? (childSubcategory.image.startsWith('/media') 
-          ? `https://api.capture360.ai/${childSubcategory.image}` 
+          ? `https://c75fa846dfac.ngrok-free.app/${childSubcategory.image}` 
           : childSubcategory.image)
-      : `https://api.capture360.ai//ecomapp/products/${childSubcategory.id}/images/`; // Fallback
+      : `https://c75fa846dfac.ngrok-free.app/ecom/products/${childSubcategory.id}/images/`; // Fallback
   
     console.log("Child Subcategory Image URL:", imageUrl); // Debugging
   return imageUrl;

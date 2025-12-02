@@ -18,8 +18,8 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { launchImageLibrary } from 'react-native-image-picker';
 
-const API_URL = 'https://api.capture360.ai//ecomapp/profiles/';
-const CATEGORIES_API_URL = 'https://api.capture360.ai//ecomapp/categories/';
+const API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom/profiles/';
+const CATEGORIES_API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom/categories/';
 
 const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
   const [loading, setLoading] = useState(false);

@@ -25,8 +25,8 @@ import ChangePhotoComponent from '../components/ChangePhotoComponent';
 // Import location service
 import { getCurrentLocation, getAddressFromCoordinates } from '../components/locationService';
 
-const API_URL = 'https://api.capture360.ai//ecomapp/profiles/';
-const CATEGORIES_API_URL = 'https://api.capture360.ai//ecomapp/categories/';
+const API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom/profiles/';
+const CATEGORIES_API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom/categories/';
 
 const ProfileScreen = ({ navigation }) => {
   const { user, loading: authLoading } = useAuth();
@@ -239,39 +239,40 @@ const ProfileScreen = ({ navigation }) => {
   };
 
   const handleSave = async () => {
-    try {
-      setLoading(true);
-      
-      // Prepare data for API
-      const dataToUpdate = {
-        shop_name: formData.shopName,
-        phone_number: formData.mobile,
-        email: formData.email,
-        latitude: parseFloat(formData.latitude) || null,
-        longitude: parseFloat(formData.longitude) || null,
-        opening_time: `${formData.openingTime}:00`,
-        closing_time: `${formData.closingTime}:00`,
-        delivers_orders: formData.deliverOrder,
-        category: parseInt(formData.category) || null,
-      };
+  try {
+    setLoading(true);
 
-      // PUT request to update profile
-      const response = await axios.put(API_URL, dataToUpdate);
-      
-      if (response.status === 200) {
-        Alert.alert('Success', 'Profile updated successfully');
-        fetchProfileData(); // Refresh data after update
-        setIsEditing(false);
-      } else {
-        throw new Error('Failed to update profile');
-      }
-    } catch (error) {
-      console.error('Update profile error:', error);
-      Alert.alert('Error', 'Failed to update profile. Please try again.');
-    } finally {
-      setLoading(false);
+    const dataToUpdate = {
+      shop_name: formData.shopName,
+      phone_number: formData.mobile,
+      email: formData.email,
+      latitude: parseFloat(formData.latitude) || null,
+      longitude: parseFloat(formData.longitude) || null,
+      opening_time: `${formData.openingTime}:00`,
+      closing_time: `${formData.closingTime}:00`,
+      delivers_orders: formData.deliverOrder,
+      category: parseInt(formData.category) || null,
+    };
+
+    const response = await axios.put(
+      `${API_URL}${formData.profileId}/`,  // <-- FIX
+      dataToUpdate
+    );
+
+    if (response.status === 200) {
+      Alert.alert("Success", "Profile updated successfully");
+      fetchProfileData();
+      setIsEditing(false);
+    } else {
+      throw new Error('Failed to update profile');
     }
-  };
+  } catch (error) {
+    console.error('Update profile error:', error);
+    Alert.alert('Error', 'Failed to update profile. Please try again.');
+  } finally {
+    setLoading(false);
+  }
+};
 
   // New function to handle profile updates from EditProfileComponent
   const handleProfileUpdate = (updatedData) => {
