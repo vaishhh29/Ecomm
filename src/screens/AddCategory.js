@@ -19,14 +19,14 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { useAuth } from '../context/AuthContext';
 
 
-const BASE_URL = 'https://c75fa846dfac.ngrok-free.app/ecom';
+const BASE_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp';
 const DEFAULT_IMAGE = 'https://via.placeholder.com/150';
 
 const CategoryCard = ({ category, onPress, onToggleStatus }) => {
   // Format the image URL correctly
   const imageUrl = category.image 
     ? (category.image.startsWith('/media') 
-        ? `https://c75fa846dfac.ngrok-free.app/${category.image}` 
+        ? `https://ec63be551d6f.ngrok-free.app/${category.image}` 
         : category.image)
     : DEFAULT_IMAGE;
 
@@ -377,43 +377,111 @@ const AddCategory = ({ route }) => {
   }, [user]);
 
   const fetchCategories = async () => {
-    setLoading(true);
-    try {
-      const response = await fetch(`${BASE_URL}/categories/`);
-      if (!response.ok) {
-        throw new Error(`HTTP error! Status: ${response.status}`);
-      }
-      const data = await response.json();
-      setCategories(data);
-      setError(null);
-    } catch (err) {
-      console.error('Error fetching categories:', err);
-      setError('Failed to load categories. Please try again later.');
-      Alert.alert('Error', 'Failed to load categories. Please try again later.');
-    } finally {
-      setLoading(false);
+  setLoading(true);
+  try {
+    const response = await fetch(`${BASE_URL}/categories/`);
+    if (!response.ok) {
+      throw new Error(`HTTP error! Status: ${response.status}`);
     }
-  };
+    const data = await response.json();
+    console.log("📋 All categories fetched:", data);
+    setCategories(data); // Keep all for reference, filter in display
+    setError(null);
+  } catch (err) {
+    console.error('Error fetching categories:', err);
+    setError('Failed to load categories. Please try again later.');
+    Alert.alert('Error', 'Failed to load categories. Please try again later.');
+  } finally {
+    setLoading(false);
+  }
+};
 
-  const fetchProfile = async () => {
-    try {
-      const response = await fetch(`${BASE_URL}/profiles/`);
-      const profiles = await response.json();
-  
-      const matchedProfile = profiles.find(profile => String(profile.employee) === user.id);
+const fetchProfile = async () => {
+  try {
+    const response = await fetch(`${BASE_URL}/profiles/`);
+    const profiles = await response.json();
 
-  
-      if (matchedProfile) {
-        console.log("✅ Filtered Profile:", matchedProfile);
-        console.log("🆔 Profile ID (shop):", matchedProfile.id);
-        setShopId(matchedProfile.id);
+    console.log("📋 All profiles:", profiles);
+    console.log("👤 Current user:", user);
+
+    if (!user) {
+      console.warn("⚠️ User not available");
+      return;
+    }
+
+    let matchedProfile = null;
+
+    // Try matching by phone number (most reliable)
+    if (user.mobile) {
+      const userPhone = String(user.mobile).replace(/\D/g, '').slice(-10);
+      matchedProfile = profiles.find(p => {
+        const profilePhone = String(p.phone_number || '').replace(/\D/g, '').slice(-10);
+        return profilePhone === userPhone;
+      });
+    }
+
+    // Fallback: try matching by email
+    if (!matchedProfile && user.email) {
+      matchedProfile = profiles.find(p =>
+        String(p.email).toLowerCase() === String(user.email).toLowerCase()
+      );
+    }
+
+    // Fallback: try matching by username
+    if (!matchedProfile && user.username) {
+      matchedProfile = profiles.find(p =>
+        String(p.shop_name).toLowerCase().includes(String(user.username).toLowerCase())
+      );
+    }
+
+    if (matchedProfile) {
+      console.log("✅ Matched Profile:", matchedProfile);
+      console.log("🆔 Profile ID (shop):", matchedProfile.id);
+      console.log("📂 Category Details:", matchedProfile.category_details);
+      
+      // Extract category ID from category_details
+      const categoryId = matchedProfile.category_details?.id;
+      if (categoryId) {
+        console.log("🎯 Category ID from profile:", categoryId);
+        setShopId(matchedProfile.id); // shop/profile id
+        
+        // Filter categories to show only the one that matches
+        setCategories(prevCats => 
+          prevCats.filter(cat => cat.id === categoryId)
+        );
       } else {
-        console.warn("⚠️ No matching profile found for user ID:", user.id);
+        console.warn("⚠️ No category_details.id found in profile");
       }
-    } catch (error) {
-      console.error("❌ Failed to fetch profile data:", error);
+    } else {
+      console.warn("⚠️ No matching profile found");
+      console.log("User data:", { id: user.id, mobile: user.mobile, email: user.email });
+      console.log("Profile sample:", profiles[0] ? Object.keys(profiles[0]) : "no profiles");
+      Alert.alert("Info", "Shop profile not found. Check with admin.");
     }
-  };
+  } catch (error) {
+    console.error("❌ Failed to fetch profile data:", error);
+  }
+};
+
+  // const fetchProfile = async () => {
+  //   try {
+  //     const response = await fetch(`${BASE_URL}/profiles/`);
+  //     const profiles = await response.json();
+  
+  //     const matchedProfile = profiles.find(profile => String(profile.employee) === user.id);
+
+  
+  //     if (matchedProfile) {
+  //       console.log("✅ Filtered Profile:", matchedProfile);
+  //       console.log("🆔 Profile ID (shop):", matchedProfile.id);
+  //       setShopId(matchedProfile.id);
+  //     } else {
+  //       console.warn("⚠️ No matching profile found for user ID:", user.id);
+  //     }
+  //   } catch (error) {
+  //     console.error("❌ Failed to fetch profile data:", error);
+  //   }
+  // };
   
 
   const handleAddCategory = async (newCategory) => {

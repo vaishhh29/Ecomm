@@ -20,8 +20,8 @@ const ProductCard = ({ product }) => {
       try {
         setLoading(true);
         const [productRes, imagesRes] = await Promise.all([
-          fetch(`https://c75fa846dfac.ngrok-free.app/ecom/products/${product.id}/`),
-          fetch(`https://c75fa846dfac.ngrok-free.app/ecom/products/${product.id}/images/`)
+          fetch(`https://ec63be551d6f.ngrok-free.app/ecomapp/products/${product.id}/`),
+          fetch(`https://ec63be551d6f.ngrok-free.app/ecomapp/products/${product.id}/images/`)
         ]);
   
         if (!productRes.ok || !imagesRes.ok) {
@@ -33,7 +33,7 @@ const ProductCard = ({ product }) => {
   
         // Assign image to productData if images are available
         if (imagesData.length > 0) {
-          productData.image = `https://c75fa846dfac.ngrok-free.app/${imagesData[0].image}`;
+          productData.image = `https://ec63be551d6f.ngrok-free.app${imagesData[0].image}`;
         }
   
         setProductDetails(productData);

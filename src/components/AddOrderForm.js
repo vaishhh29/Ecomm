@@ -165,7 +165,7 @@ const AddOrderForm = ({ visible, onClose, onSave }) => {
     
     // Create order object
     const newOrder = {
-      id: Date.now().toString(),
+      id: Date.now(),
       customerName,
       phoneNumber,
       latitude: parseFloat(latitude),

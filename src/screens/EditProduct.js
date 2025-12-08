@@ -19,8 +19,8 @@ const EditProduct = ({ route }) => {
   const { product, categoryId } = route.params;
   
   const [productName, setProductName] = useState(product.name);
-  const [originalPrice, setOriginalPrice] = useState(product.price.toString());
-  const [discountPrice, setDiscountPrice] = useState(product.discountPrice.toString());
+  const [originalPrice, setOriginalPrice] = useState(product.price);
+  const [discountPrice, setDiscountPrice] = useState(product.discountPrice);
   const [description, setDescription] = useState(product.description || '');
   const [isActive, setIsActive] = useState(product.isActive);
   const [image, setImage] = useState(product.image);

@@ -86,78 +86,89 @@ export const AuthProvider = ({ children }) => {
   };
   
   const login = async (mobileNumber, password) => {
-  setIsLoading(true);
-
-  try {
-    // First try static authentication
-    if (mobileNumber === STATIC_CREDENTIALS.mobile_number &&
-        password === STATIC_CREDENTIALS.password) {
-
-      // Simulate network delay
-      await new Promise(resolve => setTimeout(resolve, 800));
-
-      // Set user with dummy data
-      setUser(DUMMY_USER_DATA);
-      const dummyTokens = { access: DUMMY_USER_DATA.token, refresh: 'dummy-refresh-token' };
-      setTokens(dummyTokens);
-
-      // Store authentication data for auto-login
-      await storeAuthData(DUMMY_USER_DATA, dummyTokens);
-
-      setIsLoading(false);
-      return { success: true, user: DUMMY_USER_DATA }; // <-- return user here
-    }
-
-    // If static auth fails, try the actual API
+    setIsLoading(true);
+    
     try {
-      const response = await fetch('https://c75fa846dfac.ngrok-free.app/ecom/login/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mobile_number: mobileNumber, password })
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        // Store the tokens
-        const tokenData = { access: data.access, refresh: data.refresh };
-        setTokens(tokenData);
-
-        // Process user data from API response
-        const userData = {
-          id: data.user.id.toString(),
-          username: data.user.username,
-          mobile: data.user.mobile_number,
-          role: data.user.role,
-          token: data.access,
-          addresses: data.user.addresses || []
-        };
-
-        setUser(userData);
-
+      // First try static authentication
+      if (mobileNumber === STATIC_CREDENTIALS.mobile_number && 
+          password === STATIC_CREDENTIALS.password) {
+        
+        // Simulate network delay
+        await new Promise(resolve => setTimeout(resolve, 800));
+        
+        // Set user with dummy data
+        setUser(DUMMY_USER_DATA);
+        const dummyTokens = { access: DUMMY_USER_DATA.token, refresh: 'dummy-refresh-token' };
+        setTokens(dummyTokens);
+        
         // Store authentication data for auto-login
-        await storeAuthData(userData, tokenData);
-
+        await storeAuthData(DUMMY_USER_DATA, dummyTokens);
+        
         setIsLoading(false);
-        return { success: true, user: userData }; // <-- return user here
-      } else {
-        console.error('Login failed:', data.message || 'Unknown error');
-        setIsLoading(false);
-        return { success: false };
+        return true;
       }
-    } catch (apiError) {
-      console.error('API Error:', apiError);
+      
+      // If static auth fails, try the actual API
+      // https://ec63be551d6f.ngrok-free.app/ecomapp/login/
+      try {
+        const response = await fetch('https://ec63be551d6f.ngrok-free.app/ecomapp/login/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            mobile_number: mobileNumber,
+            password: password
+          }),
+        });
+        
+
+        const data = await response.json();
+        
+        if (response.ok) {
+          // Store the tokens
+          const tokenData = {
+            access: data.access,
+            refresh: data.refresh
+          };
+          setTokens(tokenData);
+          
+          // Process user data from API response
+          const userData = {
+            id: data.user.id,
+            username: data.user.username,
+            mobile: data.user.mobile_number,
+            role: data.user.role,
+            // Store token for easy access
+            token: data.access,
+            // Add empty addresses array if not provided by API
+            addresses: data.user.addresses || []
+          };
+          
+          setUser(userData);
+          
+          // Store authentication data for auto-login
+          await storeAuthData(userData, tokenData);
+          
+          setIsLoading(false);
+          return true;
+        } else {
+          console.error('Login failed:', data.message || 'Unknown error');
+          setIsLoading(false);
+          return false;
+        }
+      } catch (apiError) {
+        console.error('API Error:', apiError);
+        setIsLoading(false);
+        return false;
+      }
+      
+    } catch (error) {
+      console.error('Login error:', error);
       setIsLoading(false);
-      return { success: false };
+      return false;
     }
-
-  } catch (error) {
-    console.error('Login error:', error);
-    setIsLoading(false);
-    return { success: false };
-  }
-};
-
+  };
   
   const logout = async () => {
     // Clear stored auth data
@@ -185,7 +196,7 @@ export const AuthProvider = ({ children }) => {
     if (!tokens.refresh) return false;
     
     try {
-      const response = await fetch('https://c75fa846dfac.ngrok-free.app/ecom/token/refresh/', {
+      const response = await fetch('https://ec63be551d6f.ngrok-free.app/ecomapp/token/refresh/', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

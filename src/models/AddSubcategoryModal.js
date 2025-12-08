@@ -15,7 +15,7 @@ import {
 import { launchImageLibrary } from 'react-native-image-picker';
 
 // Fix API URL to be consistent throughout the code
-const API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom';
+const API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp';
 
 const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcategory }) => {
   const [name, setName] = useState('');
@@ -70,12 +70,12 @@ const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcate
       
       // Transform the response data to match your app's structure for consistency
       const transformedSubcategory = {
-        id: responseData.id.toString(),
+        id: responseData.id,
         name: responseData.name,
         isActive: responseData.is_active,
         image: responseData.image,
-        categoryId: responseData.category_id.toString(),
-        parentSubcategoryId: responseData.parent_subcategory_id ? responseData.parent_subcategory_id.toString() : null,
+        categoryId: responseData.category_id,
+        parentSubcategoryId: responseData.parent_subcategory_id ? responseData.parent_subcategory_id : null,
         parentSubcategory: responseData.parent_subcategory
       };
       

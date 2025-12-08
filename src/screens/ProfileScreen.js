@@ -25,8 +25,8 @@ import ChangePhotoComponent from '../components/ChangePhotoComponent';
 // Import location service
 import { getCurrentLocation, getAddressFromCoordinates } from '../components/locationService';
 
-const API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom/profiles/';
-const CATEGORIES_API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom/categories/';
+const API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp/profiles/';
+const CATEGORIES_API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp/categories/';
 
 const ProfileScreen = ({ navigation }) => {
   const { user, loading: authLoading } = useAuth();
@@ -115,9 +115,9 @@ const ProfileScreen = ({ navigation }) => {
           password: '',
           address: user?.address || '',
           shopName: filteredData.shop_name || '',
-          latitude: filteredData.latitude ? filteredData.latitude.toString() : '',
-          longitude: filteredData.longitude ? filteredData.longitude.toString() : '',
-          category: filteredData.category ? filteredData.category.toString() : '',
+          latitude: filteredData.latitude ? filteredData.latitude : '',
+          longitude: filteredData.longitude ? filteredData.longitude : '',
+          category: filteredData.category ? filteredData.category : '',
           openingTime: filteredData.opening_time
             ? filteredData.opening_time.substring(0, 5)
             : '09:00',
@@ -159,8 +159,8 @@ const ProfileScreen = ({ navigation }) => {
     }
     
     if (selectedTime) {
-      const hours = selectedTime.getHours().toString().padStart(2, '0');
-      const minutes = selectedTime.getMinutes().toString().padStart(2, '0');
+      const hours = selectedTime.getHours().padStart(2, '0');
+      const minutes = selectedTime.getMinutes().padStart(2, '0');
       const timeString = `${hours}:${minutes}`;
       
       setFormData({
@@ -198,8 +198,8 @@ const ProfileScreen = ({ navigation }) => {
               if (locationData) {
                 setFormData({
                   ...formData,
-                  latitude: locationData.latitude.toString(),
-                  longitude: locationData.longitude.toString(),
+                  latitude: locationData.latitude,
+                  longitude: locationData.longitude,
                   address: locationData.address
                 });
                 
@@ -219,7 +219,7 @@ const ProfileScreen = ({ navigation }) => {
   const handleCategorySelect = (category) => {
     setFormData({
       ...formData,
-      category: category ? category.id.toString() : ''
+      category: category ? category.id : ''
     });
     setShowCategoryModal(false);
   };
@@ -239,40 +239,39 @@ const ProfileScreen = ({ navigation }) => {
   };
 
   const handleSave = async () => {
-  try {
-    setLoading(true);
+    try {
+      setLoading(true);
+      
+      // Prepare data for API
+      const dataToUpdate = {
+        shop_name: formData.shopName,
+        phone_number: formData.mobile,
+        email: formData.email,
+        latitude: parseFloat(formData.latitude) || null,
+        longitude: parseFloat(formData.longitude) || null,
+        opening_time: `${formData.openingTime}:00`,
+        closing_time: `${formData.closingTime}:00`,
+        delivers_orders: formData.deliverOrder,
+        category: parseInt(formData.category) || null,
+      };
 
-    const dataToUpdate = {
-      shop_name: formData.shopName,
-      phone_number: formData.mobile,
-      email: formData.email,
-      latitude: parseFloat(formData.latitude) || null,
-      longitude: parseFloat(formData.longitude) || null,
-      opening_time: `${formData.openingTime}:00`,
-      closing_time: `${formData.closingTime}:00`,
-      delivers_orders: formData.deliverOrder,
-      category: parseInt(formData.category) || null,
-    };
-
-    const response = await axios.put(
-      `${API_URL}${formData.profileId}/`,  // <-- FIX
-      dataToUpdate
-    );
-
-    if (response.status === 200) {
-      Alert.alert("Success", "Profile updated successfully");
-      fetchProfileData();
-      setIsEditing(false);
-    } else {
-      throw new Error('Failed to update profile');
+      // PUT request to update profile
+      const response = await axios.put(API_URL, dataToUpdate);
+      
+      if (response.status === 200) {
+        Alert.alert('Success', 'Profile updated successfully');
+        fetchProfileData(); // Refresh data after update
+        setIsEditing(false);
+      } else {
+        throw new Error('Failed to update profile');
+      }
+    } catch (error) {
+      console.error('Update profile error:', error);
+      Alert.alert('Error', 'Failed to update profile. Please try again.');
+    } finally {
+      setLoading(false);
     }
-  } catch (error) {
-    console.error('Update profile error:', error);
-    Alert.alert('Error', 'Failed to update profile. Please try again.');
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
   // New function to handle profile updates from EditProfileComponent
   const handleProfileUpdate = (updatedData) => {

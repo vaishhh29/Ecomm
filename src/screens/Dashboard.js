@@ -60,8 +60,8 @@ const Dashboard = ({ navigation }) => {
     setIsLoading(true);
     try {
       const response = await fetch(
-        `https://c75fa846dfac.ngrok-free.app/ecom/get_all_order_items/?user_id=${userId}`,
-        // 'https://c75fa846dfac.ngrok-free.app/ecom/get-orders-by-shopkeeper/?mobile={userMobile}',
+        'https://ec63be551d6f.ngrok-free.app/ecomapp/get_all_order_items/',
+        // 'https://ec63be551d6f.ngrok-free.app/ecomapp/get-orders-by-shopkeeper/?mobile={userMobile}',
       );
       
       if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
@@ -72,7 +72,7 @@ const Dashboard = ({ navigation }) => {
       const orderMap = {};
       
       data.forEach(item => {
-        const orderId = item.order_id.toString();
+        const orderId = item.order_id;
         
         if (!orderMap[orderId]) {
           orderMap[orderId] = {
@@ -150,7 +150,7 @@ const Dashboard = ({ navigation }) => {
       const apiStatus = uiToApiStatusMap[uiStatus] || uiStatus;
       
       const response = await fetch(
-        `https://c75fa846dfac.ngrok-free.app/ecom/update-order-status/`,
+        `https://ec63be551d6f.ngrok-free.app/ecomapp/update-order-status/`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -179,7 +179,7 @@ const Dashboard = ({ navigation }) => {
   const handleAcceptOrder = async (orderId, userId) => {
     try {
       await fetch(
-        `https://c75fa846dfac.ngrok-free.app/ecom/orders/${orderId}/acceptt/?user_id=${userId}`,
+        `https://ec63be551d6f.ngrok-free.app/ecomapp/orders/${orderId}/acceptt/?user_id=${userId}`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' } }
       );
       
@@ -215,7 +215,7 @@ const Dashboard = ({ navigation }) => {
   const handleOrderExpire = (orderId) => {
     setOrders(orders.filter(order => order.id !== orderId));
     fetch(
-      `https://c75fa846dfac.ngrok-free.app/ecom/update-order-status/`,
+      `https://ec63be551d6f.ngrok-free.app/ecomapp/update-order-status/`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

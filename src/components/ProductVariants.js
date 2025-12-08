@@ -14,7 +14,7 @@ import AddVariationModal from '../models/AddVariationModal';
 import { useNavigation } from '@react-navigation/native';
 
 // API URL constant
-const API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom';
+const API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp';
 
 const ProductVariant = ({ route }) => {
   const navigation = useNavigation();

@@ -16,29 +16,31 @@ const Sidebar = (props) => {
   const { navigation } = props;
   const { logout, user } = useAuth();
 
-  const menuItems = [
-    { name: 'DashboardScreen', label: 'Home', icon: '📊' },
-    // { name: 'ProfileScreen', label: 'Profile', icon: '👤' },
-    { name: 'AddCategory', label: 'Categories', icon: '📁' },
-    { name: 'AddProduct', label: 'Products', icon: '📦' },
-    { name: 'AddStock', label: 'Stock', icon: '🏬' },
-    { name: 'History', label: 'History', icon: '📜' },
-    { name: 'Logout', label: 'Logout', icon: '🚪' }
-  ];
+  const role = user?.role?.toLowerCase(); // "shopkeeper" or "customer"
+
+  const menuItems =
+    role === 'shopkeeper'
+      ? [
+          { name: 'DashboardScreen', label: 'Home', icon: '📊' },
+          { name: 'AddCategory', label: 'Categories', icon: '📦' },
+          { name: 'AddStock', label: 'Stock', icon: '🏬' },
+          { name: 'History', label: 'History', icon: '📜' },
+          { name: 'Logout', label: 'Logout', icon: '🚪' }
+        ]
+      : [
+          { name: 'DashboardScreen', label: 'Home', icon: '📊' },
+          { name: 'Logout', label: 'Logout', icon: '🚪' }
+        ];
 
   const navigateToScreen = (screenName) => {
     if (screenName === 'Logout') {
-      Alert.alert(
-        "Logout",
-        "Are you sure you want to logout?",
-        [
-          { text: "Cancel", style: "cancel" },
-          { text: "Logout", onPress: handleLogout }
-        ]
-      );
+      Alert.alert("Logout", "Are you sure you want to logout?", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Logout", onPress: handleLogout }
+      ]);
       return;
     }
-    
+
     navigation.closeDrawer();
     navigation.navigate('MainStack', { screen: screenName });
   };
@@ -61,8 +63,10 @@ const Sidebar = (props) => {
   return (
     <DrawerContentScrollView {...props} contentContainerStyle={styles.drawerContent}>
       <View style={styles.sidebar}>
-        <TouchableOpacity style={styles.profileContainer}
-        onPress={() => navigateToScreen("ProfileScreen")}>
+        <TouchableOpacity
+          style={styles.profileContainer}
+          onPress={() => navigateToScreen("ProfileScreen")}
+        >
           <View style={styles.profileHeader}>
             <Image
               source={require('../assets/profile1.png')}
@@ -70,20 +74,20 @@ const Sidebar = (props) => {
             />
             <View style={styles.profileInfo}>
               <Text style={styles.profileName} numberOfLines={1}>
-                {user?.username || user?.name || user?.role || 'User'}
+                {user?.username || user?.name || 'User'}
               </Text>
               <Text style={styles.profileDetail} numberOfLines={1}>
                 {user?.mobile || 'No mobile number'}
               </Text>
-              {/* {user?.role && (
+              {user?.role && (
                 <View style={styles.roleBadge}>
                   <Text style={styles.roleText}>{user.role}</Text>
                 </View>
-              )} */}
+              )}
             </View>
           </View>
         </TouchableOpacity>
-        
+
         <ScrollView style={styles.menuContainer}>
           {menuItems.map((item, index) => (
             <TouchableOpacity

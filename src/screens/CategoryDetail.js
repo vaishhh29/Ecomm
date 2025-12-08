@@ -51,7 +51,7 @@ const AddProductModal = ({ visible, onClose, onSave, categoryId }) => {
   const handleSave = () => {
     if (productName.trim() && originalPrice && discountPrice) {
       onSave({
-        id: Date.now().toString(),
+        id: Date.now(),
         name: productName,
         price: parseFloat(originalPrice),
         discountPrice: parseFloat(discountPrice),

@@ -17,7 +17,7 @@ const AnimatedButton = ({ style, textStyle, onPress, children }) => {
   const [fadeAnim] = useState(new Animated.Value(1));
   const navigation = useNavigation();
   const { user } = useAuth(); // Assuming you have a userId in your AuthContext
-  const userId = user ? user.user_id : null; // Get user ID from context
+  const userId = user ? user.id : null; // Get user ID from context
 
   useEffect(() => {
     // Create a blinking animation sequence
@@ -68,7 +68,7 @@ const acceptOrderAPI = async (orderId, userId) => {
     const authToken = await getAuthToken();
     
     const response = await fetch(
-      `https://c75fa846dfac.ngrok-free.app/ecom/orders/${orderId}/acceptt/?user_id=${userId}`,
+      `https://ec63be551d6f.ngrok-free.app/ecomapp/orders/${orderId}/acceptt/?user_id=${userId}`,
       {
         method: 'POST',
         headers: {
@@ -103,7 +103,7 @@ const denyOrderAPI = async (orderId, userId) => {
     const authToken = await getAuthToken();
     
     const response = await fetch(
-      `https://c75fa846dfac.ngrok-free.app/ecom/orders/${orderId}/deny/?user_id=${userId}`,
+      `https://ec63be551d6f.ngrok-free.app/ecomapp/orders/${orderId}/deny/?user_id=${userId}`,
       {
         method: 'POST',
         headers: {
@@ -166,7 +166,7 @@ const OrderCard = ({
   const [isTimerExpired, setIsTimerExpired] = useState(false);
 
   const { user } = useAuth(); // ✅ Use the hook at the top level of the component
-  const userId = user ? user.user_id : null;
+  const userId = user ? user.id : null;
   
   // Fetch location name when component mounts
   useEffect(() => {

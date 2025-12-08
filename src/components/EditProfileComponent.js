@@ -18,8 +18,8 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { launchImageLibrary } from 'react-native-image-picker';
 
-const API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom/profiles/';
-const CATEGORIES_API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom/categories/';
+const API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp/profiles/';
+const CATEGORIES_API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp/categories/';
 
 const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
   const [loading, setLoading] = useState(false);
@@ -117,8 +117,8 @@ const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
     }
     
     if (selectedTime) {
-      const hours = selectedTime.getHours().toString().padStart(2, '0');
-      const minutes = selectedTime.getMinutes().toString().padStart(2, '0');
+      const hours = selectedTime.getHours().padStart(2, '0');
+      const minutes = selectedTime.getMinutes().padStart(2, '0');
       const timeString = `${hours}:${minutes}`;
       
       setFormData({
@@ -175,7 +175,7 @@ const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
       }
     }
     
-    return formData.category.toString(); // Fallback to showing the ID if name not found
+    return formData.category; // Fallback to showing the ID if name not found
   };
 
   const handlePickImageFromGallery = () => {

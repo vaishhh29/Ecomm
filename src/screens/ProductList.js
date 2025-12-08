@@ -19,7 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../context/AuthContext';
 
 // Fix API URL to be consistent throughout the code
-const API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom';
+const API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp';
 
 const ProductList = ({ route }) => {
   const navigation = useNavigation();
@@ -45,10 +45,11 @@ const ProductList = ({ route }) => {
   const [childSubcategoryImages, setChildSubcategoryImages] = useState({});
   const { user, loading: authLoading } = useAuth();
   
+  
   console.log("User from AuthContext:", user); // Debugging log
   
   const DEFAULT_IMAGE = 'https://via.placeholder.com/150'; // Default image URL
-  const API_URL_PRO = 'https://c75fa846dfac.ngrok-free.app/ecom/profiles/';
+  const API_URL_PRO = 'https://ec63be551d6f.ngrok-free.app/ecomapp/profiles/';
 
   // Debug logging for route params
   useEffect(() => {
@@ -62,51 +63,42 @@ const ProductList = ({ route }) => {
     }
   }, [authLoading]);
   
-  const fetchUserProfile = async () => {
-    try {
-      if (!user || !user.id) {
-        console.log('User not authenticated.');
-        return;
-      }
-  
-      console.log('Logged-in user ID:', user.id);
-  
-      const response = await fetch(`${API_URL}/profiles/`);
-      const profiles = await response.json();
-  
-      if (!Array.isArray(profiles)) {
-        console.error('Invalid profile data received');
-        return;
-      }
-  
-      console.log('All Profiles:', profiles);
-  
-      // Option A: Match by user ID if backend includes user in profile
-      let matchedProfile = profiles.find(profile => profile.user?.id === user.id);
-  
-      // Option B (fallback): Match by phone number or email
-      if (!matchedProfile) {
-        matchedProfile = profiles.find(
-          profile =>
-            profile.phone_number === user.mobile ||
-            profile.email === user.username
-        );
-      }
-  
-      if (matchedProfile) {
-        console.log('Matched Profile:', matchedProfile);
-  
-        // Now you can access matchedProfile.shop or matchedProfile.shop_id here
-        // and store them in state if needed for later (e.g., when adding a product)
-      } else {
-        console.log('No matching profile found for user.');
-      }
-    } catch (error) {
-      console.error('Error fetching user profile:', error);
+ const fetchUserProfile = async () => {
+  try {
+    if (!user) {
+      console.log("User not authenticated.");
+      return;
     }
-  };
-  
-  
+
+    console.log("Logged-in User:", user);
+
+    const response = await fetch(`${API_URL}/profiles/`);
+    const profiles = await response.json();
+
+    if (!Array.isArray(profiles)) {
+      console.error("Invalid profile data");
+      return;
+    }
+
+    console.log("All Profiles:", profiles);
+
+    // ⭐ Correct Matching (Phone or Email)
+    let matchedProfile = profiles.find(
+      profile =>
+        profile.phone_number?.toString() === user.mobile?.toString() ||
+        profile.email?.toLowerCase() === user.username?.toLowerCase()
+    );
+
+    if (matchedProfile) {
+      console.log("Matched Profile:", matchedProfile);
+      setUserProfile(matchedProfile); // store to use when adding products
+    } else {
+      console.log("No matching profile found for logged user");
+    }
+  } catch (error) {
+    console.error("Error fetching user profile:", error);
+  }
+};
   // Fetch categories from the API
   useEffect(() => {
     const fetchCategories = async () => {
@@ -122,7 +114,7 @@ const ProductList = ({ route }) => {
         
         // Transform API data to match our app structure
         const transformedCategories = data.map(cat => ({
-          id: cat.id.toString(),  // Convert number to string to maintain consistency
+          id: cat.id,  // Convert number to string to maintain consistency
           name: cat.name,
           isActive: cat.is_active,
           image: cat.image
@@ -176,12 +168,12 @@ const ProductList = ({ route }) => {
         
         // Transform API data to match our app structure
         const transformedSubcategories = data.map(sub => ({
-          id: sub.id.toString(),
+          id: sub.id,
           name: sub.name,
-          categoryId: sub.category_id.toString(),
+          categoryId: sub.category_id,
           isActive: sub.is_active,
           image: sub.image,
-          parentSubcategoryId: sub.parent_subcategory_id ? sub.parent_subcategory_id.toString() : null,
+          parentSubcategoryId: sub.parent_subcategory_id ? sub.parent_subcategory_id : null,
           parentSubcategory: sub.parent_subcategory
         }));
         
@@ -207,7 +199,7 @@ const ProductList = ({ route }) => {
       // Assume your API returns an array of images — update if the structure is different
       if (Array.isArray(data) && data.length > 0) {
         return data[0].image?.startsWith('/media') 
-          ? `https://c75fa846dfac.ngrok-free.app/${data[0].image}`
+          ? `https://ec63be551d6f.ngrok-free.app${data[0].image}`
           : data[0].image;
       }
     } catch (err) {
@@ -238,17 +230,17 @@ const ProductList = ({ route }) => {
         const transformedChildSubcategories = data.map(sub => {
           const imageUrl = sub.image
             ? (sub.image.startsWith('/media') 
-                ? `https://c75fa846dfac.ngrok-free.app/${sub.image}` 
+                ? `https://ec63be551d6f.ngrok-free.app${sub.image}` 
                 : sub.image)
             : DEFAULT_IMAGE; // Use fallback if no image is provided
   
           return {
-            id: sub.id.toString(),
+            id: sub.id,
             name: sub.name,
-            categoryId: sub.category_id.toString(),
+            categoryId: sub.category_id,
             isActive: sub.is_active,
             image: imageUrl, // Ensure the image URL is valid
-            parentSubcategoryId: sub.parent_subcategory_id ? sub.parent_subcategory_id.toString() : null,
+            parentSubcategoryId: sub.parent_subcategory_id ? sub.parent_subcategory_id : null,
             parentSubcategory: sub.parent_subcategory
           };
         });
@@ -299,14 +291,14 @@ useEffect(() => {
       const transformedProducts = data.map(prod => {
         // Construct the full image URL
         const imageUrl = prod.image
-          ? `https://c75fa846dfac.ngrok-free.app${prod.image}`
+          ? `https://ec63be551d6f.ngrok-free.app${prod.image}`
           : DEFAULT_IMAGE; // Use fallback if no image is found
 
         return {
-          id: prod.id ? prod.id.toString() : "",
+          id: prod.id ? prod.id : "",
           name: prod.name || "",
-          categoryId: prod.category_id ? prod.category_id.toString() : "",
-          subcategoryId: prod.subcategory_id ? prod.subcategory_id.toString() : null,
+          categoryId: prod.category_id ? prod.category_id : "",
+          subcategoryId: prod.subcategory_id ? prod.subcategory_id : null,
           isActive: Boolean(prod.is_active),
           price: prod.price || 0,
           discountPrice: prod.discount_price || 0,
@@ -401,7 +393,7 @@ useEffect(() => {
           profile.email === user.username
       );
   
-      console.log('Matched Profile:', userProfile);
+      console.log('Matched User Profile:', userProfile);
   
       if (!userProfile) {
         throw new Error('No matching profile found for the authenticated user.');
@@ -486,7 +478,7 @@ useEffect(() => {
   const getSubcategoryImage = (subcategory) => {
     const imageUrl = subcategory.image
       ? (subcategory.image.startsWith('/media') 
-          ? `https://c75fa846dfac.ngrok-free.app/${subcategory.image}` 
+          ? `https://ec63be551d6f.ngrok-free.app${subcategory.image}` 
           : subcategory.image)
       : DEFAULT_IMAGE;
   
@@ -496,9 +488,9 @@ useEffect(() => {
   const getChildSubcategoryImage = (childSubcategory) => {
     const imageUrl = childSubcategory.image
       ? (childSubcategory.image.startsWith('/media') 
-          ? `https://c75fa846dfac.ngrok-free.app/${childSubcategory.image}` 
+          ? `https://ec63be551d6f.ngrok-free.app${childSubcategory.image}` 
           : childSubcategory.image)
-      : `https://c75fa846dfac.ngrok-free.app/ecom/products/${childSubcategory.id}/images/`; // Fallback
+      : `https://ec63be551d6f.ngrok-free.app/ecomapp/products/${childSubcategory.id}/images/`; // Fallback
   
     console.log("Child Subcategory Image URL:", imageUrl); // Debugging
   return imageUrl;

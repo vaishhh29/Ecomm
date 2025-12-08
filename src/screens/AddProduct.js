@@ -19,7 +19,7 @@ import { useNavigation } from '@react-navigation/native';
 import { launchImageLibrary } from 'react-native-image-picker';
 
 // API URL
-const API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom';
+const API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp';
 
 // Product Card Component
 const ProductCard = ({ product, onPress, onToggleStatus }) => {
@@ -106,9 +106,9 @@ const AddProductModal = ({ visible, onClose, onSave, categories }) => {
       
       // Transform API data
       const transformedSubcategories = data.map(sub => ({
-        id: sub.id.toString(),
+        id: sub.id,
         name: sub.name,
-        categoryId: sub.category_id.toString(),
+        categoryId: sub.category_id,
         isActive: sub.is_active,
         image: sub.image ? 
           (sub.image.startsWith('/media') ? `${API_URL}${sub.image}` : sub.image) 
@@ -587,7 +587,7 @@ const AddProduct = () => {
         
         // Transform API data
         const transformedCategories = data.map(cat => ({
-          id: cat.id.toString(),
+          id: cat.id,
           name: cat.name,
           isActive: cat.is_active,
           image: cat.image ? 
@@ -669,13 +669,13 @@ const AddProduct = () => {
           }
           
           return {
-            id: prod.id.toString(),
+            id: prod.id,
             name: prod.name,
             price: prod.price,
             discount_price: prod.discount_price,
             description: prod.description,
-            category_id: prod.category_id?.toString(),
-            subcategory_id: prod.subcategory_id?.toString(),
+            category_id: prod.category_id,
+            subcategory_id: prod.subcategory_id,
             is_active: prod.is_active,
             image: imageUrl || 'https://via.placeholder.com/50',
             category_name: categoryName,

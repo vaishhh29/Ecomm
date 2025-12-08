@@ -1,5 +1,5 @@
 // Base URL for all API requests
-const BASE_URL = 'https://c75fa846dfac.ngrok-free.app/';
+const BASE_URL = 'https://ec63be551d6f.ngrok-free.app';
   
 // Headers for authentication
 const getHeaders = (token) => {

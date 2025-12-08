@@ -16,7 +16,7 @@ import {
 import { Picker } from '@react-native-picker/picker';
 
 // API URL constant
-const API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom';
+const API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp';
 
 const AddVariationModal = ({ 
   visible, 
@@ -30,9 +30,9 @@ const AddVariationModal = ({
   const initialState = {
     variation_type: existingVariation?.variation_type || 'weight',
     value: existingVariation?.value || '',
-    price: existingVariation?.price?.toString() || '',
-    offer_price: existingVariation?.offer_price?.toString() || '',
-    stock: existingVariation?.stock?.toString() || '0',
+    price: existingVariation?.price || '',
+    offer_price: existingVariation?.offer_price || '',
+    stock: existingVariation?.stock || '0',
     product: productId || '',
     product_name: productName || '',
   };
@@ -47,9 +47,9 @@ const AddVariationModal = ({
       setFormData(existingVariation ? {
         variation_type: existingVariation.variation_type || 'weight',
         value: existingVariation.value || '',
-        price: existingVariation.price?.toString() || '',
-        offer_price: existingVariation.offer_price?.toString() || '',
-        stock: existingVariation.stock?.toString() || '0',
+        price: existingVariation.price || '',
+        offer_price: existingVariation.offer_price || '',
+        stock: existingVariation.stock || '0',
         product: productId || '',
         product_name: productName || '',
       } : initialState);

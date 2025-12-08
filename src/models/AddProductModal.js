@@ -18,7 +18,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { useAuth } from '../context/AuthContext';
 
 // Fix API URL to be consistent throughout the code
-const API_URL = 'https://c75fa846dfac.ngrok-free.app/ecom';
+const API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp';
 
 const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory }) => {
   const [productName, setProductName] = useState('');
@@ -113,12 +113,12 @@ const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory
       
       // Transform API data to match our app structure
       const transformedSubcategories = data.map(sub => ({
-        id: sub.id.toString(),
+        id: sub.id,
         name: sub.name,
-        categoryId: sub.category_id.toString(),
+        categoryId: sub.category_id,
         isActive: sub.is_active,
         image: sub.image,
-        parentSubcategoryId: sub.parent_subcategory_id ? sub.parent_subcategory_id.toString() : null
+        parentSubcategoryId: sub.parent_subcategory_id ? sub.parent_subcategory_id : null
       }));
       
       setParentSubcategories(transformedSubcategories);
@@ -173,12 +173,12 @@ const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory
       
       // Transform API data to match our app structure
       const transformedChildSubcategories = data.map(sub => ({
-        id: sub.id.toString(),
+        id: sub.id,
         name: sub.name,
-        categoryId: sub.category_id.toString(),
+        categoryId: sub.category_id,
         isActive: sub.is_active,
         image: sub.image,
-        parentSubcategoryId: sub.parent_subcategory_id ? sub.parent_subcategory_id.toString() : null
+        parentSubcategoryId: sub.parent_subcategory_id ? sub.parent_subcategory_id : null
       }));
       
       setChildSubcategories(transformedChildSubcategories);

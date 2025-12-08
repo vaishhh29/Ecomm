@@ -18,7 +18,7 @@ import axios from 'axios';
 const profilePlaceholder = require('./../assets/profile2.png');
 const shopPlaceholder = require('./../assets/shop.png');
 
-const UPLOAD_URL = 'https://c75fa846dfac.ngrok-free.app/ecom/upload/';
+const UPLOAD_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp/upload/';
 
 const ChangePhotoComponent = ({ visible, onClose, photoType, currentImage, onPhotoUpdated }) => {
   const [loading, setLoading] = useState(false);
