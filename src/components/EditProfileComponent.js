@@ -17,9 +17,11 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { launchImageLibrary } from 'react-native-image-picker';
+import { getCurrentLocation, getAddressFromCoordinates } from '../components/locationService';
 
-const API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp/profiles/';
-const CATEGORIES_API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp/categories/';
+
+const API_URL = 'https://39946e6edbbb.ngrok-free.app/ecomapp/profiles/';
+const CATEGORIES_API_URL = 'https://39946e6edbbb.ngrok-free.app/ecomapp/categories/';
 
 const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
   const [loading, setLoading] = useState(false);
@@ -33,11 +35,14 @@ const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
   const { user } = useAuth();
   const [userId, setUserId] = useState(user?.id || null);
   const [selectedImage, setSelectedImage] = useState(null);
+  const token = user?.token;
+  
 
   useEffect(() => {
     if (initialData) {
       setFormData(initialData);
       // If there's an existing profile image in initialData, set it as selectedImage
+      console.log('Initial profile image:', initialData.profileImage);
       if (initialData.profileImage) {
         setSelectedImage(initialData.profileImage);
       }
@@ -111,22 +116,23 @@ const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
   };
 
   const handleTimeChange = (event, selectedTime, timeType) => {
-    if (Platform.OS === 'android') {
-      setShowOpeningPicker(false);
-      setShowClosingPicker(false);
-    }
-    
-    if (selectedTime) {
-      const hours = selectedTime.getHours().padStart(2, '0');
-      const minutes = selectedTime.getMinutes().padStart(2, '0');
-      const timeString = `${hours}:${minutes}`;
-      
-      setFormData({
-        ...formData,
-        [timeType]: timeString
-      });
-    }
-  };
+  if (Platform.OS === 'android') {
+    setShowOpeningPicker(false);
+    setShowClosingPicker(false);
+  }
+
+  if (selectedTime) {
+    const hours = String(selectedTime.getHours()).padStart(2, '0');
+    const minutes = String(selectedTime.getMinutes()).padStart(2, '0');
+    const timeString = `${hours}:${minutes}`;
+
+    setFormData(prev => ({
+      ...prev,
+      [timeType]: timeString
+    }));
+  }
+};
+
 
   // Function to handle category selection
   const handleCategorySelect = (category) => {
@@ -211,122 +217,155 @@ const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
       }
     });
   };
+  const handleGetLocationPress = async () => {
+  try {
+    Alert.alert(
+      "Get Current Location",
+      "Do you want to auto-detect your shop location?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "OK",
+          onPress: async () => {
+            const location = await getCurrentLocation(); // { latitude, longitude }
 
-  const handleSubmit = async () => {
+            if (!location) {
+              Alert.alert("Error", "Unable to get location");
+              return;
+            }
+
+            const { latitude, longitude } = location;
+
+            // Update latitude/longitude
+            setFormData(prev => ({
+              ...prev,
+              latitude: String(latitude),
+              longitude: String(longitude),
+            }));
+
+            // Reverse geocoding to address
+            const address = await getAddressFromCoordinates(latitude, longitude);
+
+            if (address) {
+              setFormData(prev => ({
+                ...prev,
+                address,
+              }));
+            }
+
+            Alert.alert("Success", "Location updated successfully!");
+          },
+        },
+      ]
+    );
+  } catch (error) {
+    console.log("Location Error:", error);
+    Alert.alert("Error", "Unable to access GPS. Turn on location services.");
+  }
+};
+
+const handleSubmit = async () => {
   if (!validateForm()) return;
 
   try {
     setLoading(true);
 
-    // Extract category ID properly
+    // Extract category ID
     let categoryId = null;
     if (formData.category) {
-      if (typeof formData.category === 'object' && formData.category.id) {
+      if (typeof formData.category === "object" && formData.category.id) {
         categoryId = formData.category.id;
-      } else if (typeof formData.category === 'string') {
+      } else if (!isNaN(formData.category)) {
         categoryId = parseInt(formData.category);
-      } else if (typeof formData.category === 'number') {
-        categoryId = formData.category;
       }
     }
 
-    console.log('Saving with category ID:', categoryId);
+    console.log("Saving with category ID:", categoryId);
 
-    // Prepare data for API
+    // ----------------------------
+    // Build FormData Correctly
+    // ----------------------------
     const dataToUpdate = new FormData();
-    dataToUpdate.append('shop_name', formData.shopName);
-    dataToUpdate.append('phone_number', formData.mobile);
-    dataToUpdate.append('email', formData.email);
-    
-    if (formData.latitude) {
-      dataToUpdate.append('latitude', parseFloat(formData.latitude) || '');
-    }
-    
-    if (formData.longitude) {
-      dataToUpdate.append('longitude', parseFloat(formData.longitude) || '');
-    }
-    
-    dataToUpdate.append('opening_time', `${formData.openingTime}:00`);
-    dataToUpdate.append('closing_time', `${formData.closingTime}:00`);
-    dataToUpdate.append('delivers_orders', formData.deliverOrder ? 'true' : 'false');
-    
-    if (categoryId !== null) {
-      dataToUpdate.append('category', categoryId);
-    }
 
-    if (userId) {
-      dataToUpdate.append('employee', userId);
-    }
+    dataToUpdate.append("shop_name", formData.shopName || "");
+    dataToUpdate.append("phone_number", formData.mobile || "");
+    dataToUpdate.append("email", formData.email || "");
 
-    // Append the image if it exists
+    if (formData.latitude)
+      dataToUpdate.append("latitude", parseFloat(formData.latitude));
+
+    if (formData.longitude)
+      dataToUpdate.append("longitude", parseFloat(formData.longitude));
+
+    dataToUpdate.append("opening_time", `${formData.openingTime}:00`);
+    dataToUpdate.append("closing_time", `${formData.closingTime}:00`);
+    dataToUpdate.append("delivers_orders", formData.deliverOrder ? "true" : "false");
+
+    if (categoryId !== null) dataToUpdate.append("category", categoryId);
+
+    if (userId) dataToUpdate.append("employee", userId);
+
+    // ----------------------------
+    // Add Profile Image
+    // ----------------------------
     if (formData.profileImage) {
-      const imageUri = formData.profileImage;
-      const imageName = formData.profileImageName || 'profile_image.jpg';
-      const imageType = formData.profileImageType || 'image/jpeg';
-      
-      console.log('Appending image to form data:', {
-        uri: imageUri,
-        name: imageName,
-        type: imageType
-      });
-      
-      dataToUpdate.append('profile_image', {
-        uri: imageUri,
-        name: imageName,
-        type: imageType
+      dataToUpdate.append("profile_image", {
+        uri: formData.profileImage,
+        name: formData.profileImageName || "profile.jpg",
+        type: formData.profileImageType || "image/jpeg",
       });
     }
 
-    console.log('Data to update:', dataToUpdate);
+    console.log("Updating with FormData:", dataToUpdate);
 
-    // Check if profileId exists to determine if it's an update or create
-    const profileId = formData.id; // Assuming formData contains the profile ID
-    let response;
-    
+    // ----------------------------
+    // Create or Update Logic
+    // ----------------------------
+    const profileId = formData.id;
+    let url, method;
+
     if (profileId) {
-      // Update existing profile
-      console.log(`Updating profile with ID ${profileId}`);
-      response = await axios.put(`${API_URL}${profileId}/`, dataToUpdate, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
+      // UPDATE
+      url = `${API_URL}${profileId}/`;  // <-- MUST end with slash
+      method = "put";
     } else {
-      // Create new profile
-      console.log('Creating new profile');
-      response = await axios.post(`${API_URL}create/`, dataToUpdate, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
+      // CREATE
+      url = `${API_URL}create/`;
+      method = "post";
     }
 
-    console.log('API Response:', response);
+    console.log("Calling API:", method.toUpperCase(), url);
 
-    if (response.status === 200 || response.status === 201) {
-      Alert.alert('Success', 'Profile saved successfully');
-      // Call the parent callback with updated data
-      onSave(response.data); // Assuming the response contains the new or updated profile data
-      onClose();
-    } else {
-      throw new Error('Failed to save profile');
-    }
+    const response = await axios({
+      method,
+      url,
+      data: dataToUpdate,
+      headers: {
+        "Content-Type": "multipart/form-data",
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    console.log("API Response:", response.data);
+
+    Alert.alert("Success", "Profile saved successfully");
+
+    if (onSave) onSave(response.data);
+
+    onClose();
+
   } catch (error) {
-    console.error('Save profile error:', error);
+    console.error("Save profile error:", error);
+
     if (error.response) {
-      // The request was made and the server responded with a status code
-      // that falls out of the range of 2xx
-      console.error('Server response data:', error.response.data);
-      Alert.alert('Error', `Failed to save profile: ${JSON.stringify(error.response.data) || 'Please try again.'}`);
+      console.error("Server Response:", error.response.data);
+      Alert.alert("Error", `Failed: ${JSON.stringify(error.response.data)}`);
     } else if (error.request) {
-      // The request was made but no response was received
-      console.error('No response received:', error.request);
-      Alert.alert('Error', 'No response received from the server. Please try again.');
+      Alert.alert("Error", "No response from server");
     } else {
-      // Something happened in setting up the request that triggered an Error
-      console.error('Error setting up request:', error.message);
-      Alert.alert('Error', 'An error occurred while setting up the request. Please try again.');
+      Alert.alert("Error", error.message);
     }
+
   } finally {
     setLoading(false);
   }
@@ -431,6 +470,19 @@ const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
                 </View>
               </View>
               
+              <TouchableOpacity
+                style={{
+                  backgroundColor: "#0066cc",
+                  padding: 12,
+                  borderRadius: 8,
+                  marginBottom: 15,
+                  alignItems: "center",
+                }}
+                onPress={handleGetLocationPress}
+              >
+                <Text style={{ color: "white", fontSize: 16 }}>📍 Get Current Location</Text>
+              </TouchableOpacity>
+              
               <View style={styles.locationCoordinates}>
                 <View style={styles.coordinateInput}>
                   <Text style={styles.inputLabel}>Latitude</Text>
@@ -442,7 +494,7 @@ const EditProfileComponent = ({ visible, onClose, initialData, onSave }) => {
                     keyboardType="numeric"
                   />
                 </View>
-                
+              
                 <View style={styles.coordinateInput}>
                   <Text style={styles.inputLabel}>Longitude</Text>
                   <TextInput

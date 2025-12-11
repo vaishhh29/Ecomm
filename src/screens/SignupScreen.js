@@ -58,8 +58,8 @@ const SignupScreen = ({ navigation }) => {
       
       // Make the API call
 
-      //https://ec63be551d6f.ngrok-free.app/ecomapp/register/user/
-      const response = await fetch('https://ec63be551d6f.ngrok-free.app/ecomapp/register/user/', {
+      //https://39946e6edbbb.ngrok-free.app/ecomapp/register/user/
+      const response = await fetch('https://39946e6edbbb.ngrok-free.app/ecomapp/register/user/', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -14,37 +14,44 @@ const ProductCard = ({ product }) => {
   const [productDetails, setProductDetails] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  
+
   useEffect(() => {
     const fetchProductDetails = async () => {
       try {
         setLoading(true);
+    
         const [productRes, imagesRes] = await Promise.all([
-          fetch(`https://ec63be551d6f.ngrok-free.app/ecomapp/products/${product.id}/`),
-          fetch(`https://ec63be551d6f.ngrok-free.app/ecomapp/products/${product.id}/images/`)
+          fetch(`https://39946e6edbbb.ngrok-free.app/ecomapp/products/${product.id}/`),
+          fetch(`https://39946e6edbbb.ngrok-free.app/ecomapp/products/${product.id}/images/`)
         ]);
-  
-        if (!productRes.ok || !imagesRes.ok) {
-          throw new Error('Failed to fetch product data or images');
+    
+        console.log('Product response:', productRes.status, productRes.ok);
+        console.log('Images response:', imagesRes.status, imagesRes.ok);
+    
+        // Try to parse JSON only if ok
+        const productData = productRes.ok ? await productRes.json() : null;
+        const imagesData = imagesRes.ok ? await imagesRes.json() : [];
+    
+        if (productData) {
+          console.log('Fetched product data:', productData);
+          if (imagesData.length > 0) {
+            productData.image = `https://39946e6edbbb.ngrok-free.app${imagesData[0].image}`;
+          }
+          setProductDetails(productData);
+        } else {
+          console.warn('Product fetch failed, using fallback product');
+          setProductDetails(product);
         }
-  
-        const productData = await productRes.json();
-        const imagesData = await imagesRes.json();
-  
-        // Assign image to productData if images are available
-        if (imagesData.length > 0) {
-          productData.image = `https://ec63be551d6f.ngrok-free.app${imagesData[0].image}`;
-        }
-  
-        setProductDetails(productData);
+    
       } catch (err) {
-        setError(err.message);
         console.error('Error fetching product details or images:', err);
+        setProductDetails(product); // fallback
       } finally {
         setLoading(false);
       }
     };
-  
+    
+      
     fetchProductDetails();
   }, [product.id]);
   
@@ -85,8 +92,15 @@ const ProductCard = ({ product }) => {
     );
   }
   
-  const displayProduct = productDetails || product;
+  const displayProduct = productDetails ?? product;
+  const isActive =
+  productDetails?.is_active ??
+  product?.is_active ??
+  false;
+
   
+  console.log('ProductCard rendering for product:', displayProduct.id, 'isActive:', isActive);
+
   return (
     <TouchableOpacity style={styles.productCard} onPress={handleProductPress}>
       <View style={styles.productInfo}>
@@ -100,16 +114,16 @@ const ProductCard = ({ product }) => {
         </View>
       </View>
       <View style={[
-        styles.statusBadge, 
-        displayProduct.is_active ? styles.activeBadge : styles.inactiveBadge
-      ]}>
-        <Text style={[
+      styles.statusBadge,
+      isActive ? styles.activeBadge : styles.inactiveBadge
+  ]}>
+      <Text style={[
           styles.statusText,
-          displayProduct.is_active ? styles.activeStatusText : styles.inactiveStatusText
-        ]}>
-          {displayProduct.is_active ? 'Active' : 'Inactive'}
-        </Text>
-      </View>
+          isActive ? styles.activeStatusText : styles.inactiveStatusText
+      ]}>
+          {isActive ? 'Active' : 'Inactive'}
+      </Text>
+  </View>
     </TouchableOpacity>
   );
 };

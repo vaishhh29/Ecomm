@@ -19,7 +19,7 @@ import { useNavigation } from '@react-navigation/native';
 import { launchImageLibrary } from 'react-native-image-picker';
 
 // API URL
-const API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp';
+const API_URL = 'https://39946e6edbbb.ngrok-free.app/ecomapp';
 
 // Product Card Component
 const ProductCard = ({ product, onPress, onToggleStatus }) => {
@@ -52,10 +52,10 @@ const ProductCard = ({ product, onPress, onToggleStatus }) => {
       >
         <View style={[
           styles.statusIndicator, 
-          { backgroundColor: product.is_active ? '#2e8b57' : '#d9534f' }
+          { backgroundColor: product.isActive? '#2e8b57' : '#d9534f' }
         ]} />
         <Text style={styles.statusText}>
-          {product.is_active ? 'Active' : 'Inactive'}
+          {product.isActive? 'Active' : 'Inactive'}
         </Text>
       </TouchableOpacity>
     </TouchableOpacity>

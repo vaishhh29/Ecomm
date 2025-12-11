@@ -23,7 +23,7 @@ const Sidebar = (props) => {
       ? [
           { name: 'DashboardScreen', label: 'Home', icon: '📊' },
           { name: 'AddCategory', label: 'Categories', icon: '📦' },
-          { name: 'AddStock', label: 'Stock', icon: '🏬' },
+          // { name: 'AddStock', label: 'Stock', icon: '🏬' },
           { name: 'History', label: 'History', icon: '📜' },
           { name: 'Logout', label: 'Logout', icon: '🚪' }
         ]

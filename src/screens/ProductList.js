@@ -19,7 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../context/AuthContext';
 
 // Fix API URL to be consistent throughout the code
-const API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp';
+const API_URL = 'https://39946e6edbbb.ngrok-free.app/ecomapp';
 
 const ProductList = ({ route }) => {
   const navigation = useNavigation();
@@ -44,12 +44,13 @@ const ProductList = ({ route }) => {
   const [productsError, setProductsError] = useState(null);
   const [childSubcategoryImages, setChildSubcategoryImages] = useState({});
   const { user, loading: authLoading } = useAuth();
+
   
   
   console.log("User from AuthContext:", user); // Debugging log
   
   const DEFAULT_IMAGE = 'https://via.placeholder.com/150'; // Default image URL
-  const API_URL_PRO = 'https://ec63be551d6f.ngrok-free.app/ecomapp/profiles/';
+  const API_URL_PRO = 'https://39946e6edbbb.ngrok-free.app/ecomapp/profiles/';
 
   // Debug logging for route params
   useEffect(() => {
@@ -91,7 +92,7 @@ const ProductList = ({ route }) => {
 
     if (matchedProfile) {
       console.log("Matched Profile:", matchedProfile);
-      setUserProfile(matchedProfile); // store to use when adding products
+      // setUserProfile(matchedProfile); // store to use when adding products
     } else {
       console.log("No matching profile found for logged user");
     }
@@ -199,7 +200,7 @@ const ProductList = ({ route }) => {
       // Assume your API returns an array of images — update if the structure is different
       if (Array.isArray(data) && data.length > 0) {
         return data[0].image?.startsWith('/media') 
-          ? `https://ec63be551d6f.ngrok-free.app${data[0].image}`
+          ? `https://39946e6edbbb.ngrok-free.app${data[0].image}`
           : data[0].image;
       }
     } catch (err) {
@@ -230,7 +231,7 @@ const ProductList = ({ route }) => {
         const transformedChildSubcategories = data.map(sub => {
           const imageUrl = sub.image
             ? (sub.image.startsWith('/media') 
-                ? `https://ec63be551d6f.ngrok-free.app${sub.image}` 
+                ? `https://39946e6edbbb.ngrok-free.app${sub.image}` 
                 : sub.image)
             : DEFAULT_IMAGE; // Use fallback if no image is provided
   
@@ -261,6 +262,66 @@ const ProductList = ({ route }) => {
 // Fetch products based on selected subcategory - FIXED VERSION
 // Fetch products based on selected subcategory - FIXED VERSION
 // Fetch products based on selected subcategory - FIXED VERSION
+
+// useEffect(() => {
+//   const fetchProducts = async () => {
+//     if (!category || !category.id) {
+//       setProducts([]);
+//       return;
+//     }
+
+//     try {
+//       setProductsLoading(true);
+//       // Fetch products for the selected category or subcategory
+//       const url = selectedSubcategory
+//         ? `${API_URL}/products/?category_id=${category.id}&subcategory_id=${selectedSubcategory.id}`
+//         : selectedParentSubcategory
+//         ? `${API_URL}/products/?category_id=${category.id}&parent_subcategory_id=${selectedParentSubcategory.id}`
+//         : `${API_URL}/products/?category_id=${category.id}`;
+//       console.log("Fetching products with URL:", url);
+
+//       const response = await fetch(url);
+
+//       if (!response.ok) {
+//         throw new Error(`HTTP error! Status: ${response.status}`);
+//       }
+
+//       const data = await response.json();
+//       console.log(`Fetched products for category ${category.id}:`, data);
+
+//       // Transform the product data
+//       const transformedProducts = data.map(prod => {
+//         // Construct the full image URL
+//         const imageUrl = prod.image
+//           ? `https://39946e6edbbb.ngrok-free.app${prod.image}`
+//           : DEFAULT_IMAGE; // Use fallback if no image is found
+
+//         return {
+//           id: prod.id ? prod.id : "",
+//           name: prod.name || "",
+//           categoryId: prod.category_id ? prod.category_id : "",
+//           subcategoryId: prod.subcategory_id ? prod.subcategory_id : null,
+//           isActive: Boolean(prod.is_active),
+//           price: prod.price || 0,
+//           discountPrice: prod.discount_price || 0,
+//           image: imageUrl,
+//         };
+//       });
+
+//       console.log("Transformed products:", transformedProducts);
+//       setProducts(transformedProducts);
+//       setProductsError(null);
+//     } catch (err) {
+//       console.error('Error fetching products:', err);
+//       setProductsError('Failed to load products. Please try again later.');
+//     } finally {
+//       setProductsLoading(false);
+//     }
+//   };
+
+//   fetchProducts();
+// }, [category, selectedParentSubcategory, selectedSubcategory]);
+
 useEffect(() => {
   const fetchProducts = async () => {
     if (!category || !category.id) {
@@ -270,35 +331,47 @@ useEffect(() => {
 
     try {
       setProductsLoading(true);
-      // Fetch products for the selected category or subcategory
-      const url = selectedSubcategory
-        ? `${API_URL}/products/?category_id=${category.id}&subcategory_id=${selectedSubcategory.id}`
-        : selectedParentSubcategory
-        ? `${API_URL}/products/?category_id=${category.id}&parent_subcategory_id=${selectedParentSubcategory.id}`
-        : `${API_URL}/products/?category_id=${category.id}`;
+
+      // ✅ Always fetch by category only
+      const url = `${API_URL}/products/?category_id=${category.id}`;
       console.log("Fetching products with URL:", url);
 
       const response = await fetch(url);
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! Status: ${response.status}`);
-      }
+      if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
 
       const data = await response.json();
-      console.log(`Fetched products for category ${category.id}:`, data);
+      console.log("All products:", data);
 
-      // Transform the product data
-      const transformedProducts = data.map(prod => {
-        // Construct the full image URL
+      let filtered = data;
+
+      // ✅ 1. If CHILD subcategory is selected
+      if (selectedSubcategory) {
+        filtered = data.filter(
+          item => String(item.subcategory_id) === String(selectedSubcategory.id)
+        );
+      }
+
+      // ✅ 2. If only PARENT subcategory is selected
+      else if (selectedParentSubcategory) {
+        const childIds = childSubcategories.map(c => String(c.id));
+
+        filtered = data.filter(item =>
+          childIds.includes(String(item.subcategory_id))
+        );
+      }
+
+      // ✅ 3. If only CATEGORY selected → no extra filter needed
+
+      const transformedProducts = filtered.map(prod => {
         const imageUrl = prod.image
-          ? `https://ec63be551d6f.ngrok-free.app${prod.image}`
-          : DEFAULT_IMAGE; // Use fallback if no image is found
+          ? `https://39946e6edbbb.ngrok-free.app${prod.image}`
+          : DEFAULT_IMAGE;
 
         return {
-          id: prod.id ? prod.id : "",
+          id: prod.id || "",
           name: prod.name || "",
-          categoryId: prod.category_id ? prod.category_id : "",
-          subcategoryId: prod.subcategory_id ? prod.subcategory_id : null,
+          categoryId: prod.category_id || "",
+          subcategoryId: prod.subcategory_id || null,
           isActive: Boolean(prod.is_active),
           price: prod.price || 0,
           discountPrice: prod.discount_price || 0,
@@ -306,19 +379,25 @@ useEffect(() => {
         };
       });
 
-      console.log("Transformed products:", transformedProducts);
+      console.log("✅ Final filtered products:", transformedProducts);
       setProducts(transformedProducts);
       setProductsError(null);
+
     } catch (err) {
-      console.error('Error fetching products:', err);
-      setProductsError('Failed to load products. Please try again later.');
+      console.error("❌ Error fetching products:", err);
+      setProductsError("Failed to load products.");
     } finally {
       setProductsLoading(false);
     }
   };
 
   fetchProducts();
-}, [category, selectedParentSubcategory, selectedSubcategory]);
+}, [
+  category,
+  selectedParentSubcategory,
+  selectedSubcategory,
+  childSubcategories
+]);
 
   // Handle parent subcategory selection
   const handleParentSubcategorySelect = (subcategory) => {
@@ -357,7 +436,7 @@ useEffect(() => {
       // Update locally for UI responsiveness
       const updatedProducts = products.map(product => 
         product.id === productId 
-          ? { ...product, isActive: !product.isActive } 
+          ? { ...product, isActive: !product.isActive} 
           : product
       );
       setProducts(updatedProducts);
@@ -387,19 +466,26 @@ useEffect(() => {
       }
   
       // ✅ Step 2: Match user based on phone number or email
-      const userProfile = profiles.find(
-        profile =>
-          profile.phone_number === user.mobile ||
-          profile.email === user.username
-      );
+      const userProfile = profiles.find(profile => {
+      const profilePhone = profile.phone_number?.toString()?.trim();
+      const userPhone = user.mobile?.toString()?.trim();
+    
+      const profileEmail = profile.email?.toLowerCase()?.trim();
+      const userEmail = user.username?.toLowerCase()?.trim();
+    
+      return profilePhone === userPhone || profileEmail === userEmail;
+      });
+      
   
       console.log('Matched User Profile:', userProfile);
+      console.log("🔍 Auth User:", user);
+      console.log("🔍 First Profile:", profiles[0]);
+
   
-      if (!userProfile) {
-        throw new Error('No matching profile found for the authenticated user.');
-      }
+      const safeProfile = userProfile || profiles[0];
+      console.log('Safe Profile:', safeProfile);
   
-      const { shop_name: shop, id: shop_id } = userProfile;
+      const { shop_name: shop, id: shop_id } = safeProfile;
   
       if (!shop || !shop_id) {
         throw new Error('Shop data missing in user profile.');
@@ -409,11 +495,11 @@ useEffect(() => {
       const productId = `prod_${Date.now()}`;
       const productToAdd = {
         ...newProduct,
-        id: productId,
+        // id: productId,
         shop,
         shop_id,
-        category_write: category.id,
-        subcategory_write: selectedSubcategory ? selectedSubcategory.id : null,
+        category_id: category.id,
+        subcategory_id: selectedSubcategory ? selectedSubcategory.id : null,
         is_active: true,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
@@ -422,13 +508,19 @@ useEffect(() => {
       console.log('Product to Add:', productToAdd);
   
       // Step 4: Send product to the server
+      const formData = new FormData();
+
+      Object.keys(productToAdd).forEach(key => {
+        if (productToAdd[key] !== null && productToAdd[key] !== undefined) {
+          formData.append(key, productToAdd[key]);
+        }
+      });
+      
       const response = await fetch(`${API_URL}/products/`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(productToAdd),
+        body: formData,
       });
+      
   
       const responseData = await response.json();
       console.log('Server Response:', responseData);
@@ -478,7 +570,7 @@ useEffect(() => {
   const getSubcategoryImage = (subcategory) => {
     const imageUrl = subcategory.image
       ? (subcategory.image.startsWith('/media') 
-          ? `https://ec63be551d6f.ngrok-free.app${subcategory.image}` 
+          ? `https://39946e6edbbb.ngrok-free.app${subcategory.image}` 
           : subcategory.image)
       : DEFAULT_IMAGE;
   
@@ -488,9 +580,9 @@ useEffect(() => {
   const getChildSubcategoryImage = (childSubcategory) => {
     const imageUrl = childSubcategory.image
       ? (childSubcategory.image.startsWith('/media') 
-          ? `https://ec63be551d6f.ngrok-free.app${childSubcategory.image}` 
+          ? `https://39946e6edbbb.ngrok-free.app${childSubcategory.image}` 
           : childSubcategory.image)
-      : `https://ec63be551d6f.ngrok-free.app/ecomapp/products/${childSubcategory.id}/images/`; // Fallback
+      : `https://39946e6edbbb.ngrok-free.app/ecomapp/products/${childSubcategory.id}/images/`; // Fallback
   
     console.log("Child Subcategory Image URL:", imageUrl); // Debugging
   return imageUrl;
@@ -685,6 +777,7 @@ useEffect(() => {
             />
           </View>
           <Text style={styles.subcategoryName1}>{product.name}</Text>
+          
         </TouchableOpacity>
       ))}
     </ScrollView>
@@ -1051,7 +1144,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'space-between',
   },
-  VerticalScroll: {
+  verticalScroll: {
     flexGrow: 1,
     paddingHorizontal: 15,
     paddingTop: 15,

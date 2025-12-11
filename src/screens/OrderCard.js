@@ -18,7 +18,7 @@ const AnimatedButton = ({ style, textStyle, onPress, children }) => {
   const navigation = useNavigation();
   const { user } = useAuth(); // Assuming you have a userId in your AuthContext
   const userId = user ? user.id : null; // Get user ID from context
-
+  
   useEffect(() => {
     // Create a blinking animation sequence
     Animated.loop(
@@ -61,83 +61,61 @@ const fetchLocationFromCoords = async (latitude, longitude) => {
 };
 
 // Updated function to accept an order via API
-const acceptOrderAPI = async (orderId, userId) => {
-  try {
-    // Get authentication token from secure storage
-    // This could be AsyncStorage, SecureStore, or your preferred method
-    const authToken = await getAuthToken();
-    
-    const response = await fetch(
-      `https://ec63be551d6f.ngrok-free.app/ecomapp/orders/${orderId}/acceptt/?user_id=${userId}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': authToken ? `Bearer ${authToken}` : '',
-        },
-        // You can add request body here if required by your API
-        // body: JSON.stringify({ someData: 'value' }),
-      }
-    );
-    console.log('orderId:', orderId);
-    console.log('userId:', userId);
-    console.log('response:', response);
-              
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`HTTP error! Status: ${response.status}, Message: ${errorText}`);
+const acceptOrderAPI = async (orderId, userId, user) => {
+  const authToken = await getAuthToken(user);
+
+  const response = await fetch(
+    `https://39946e6edbbb.ngrok-free.app/ecomapp/orders/${orderId}/acceptt/?user_id=${userId}`,
+    {
+      method: 'POST',
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": authToken ? `Bearer ${authToken}` : "",
+      },
     }
-    
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    console.error("Error accepting order:", error);
-    throw error;
+  );
+
+  if (!response.ok) {
+    throw new Error(await response.text());
   }
+
+  return await response.json();
 };
+
 
 // Updated function to deny an order via API - now sends 'cancelled' status
-const denyOrderAPI = async (orderId, userId) => {
-  try {
-    // Get authentication token from secure storage
-    const authToken = await getAuthToken();
-    
-    const response = await fetch(
-      `https://ec63be551d6f.ngrok-free.app/ecomapp/orders/${orderId}/deny/?user_id=${userId}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': authToken ? `Bearer ${authToken}` : '',
-        },
-      }
-    );
-    
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`HTTP error! Status: ${response.status}, Message: ${errorText}`);
+const denyOrderAPI = async (orderId, userId, user) => {
+  const authToken = await getAuthToken(user);
+
+  const response = await fetch(
+    `https://39946e6edbbb.ngrok-free.app/ecomapp/orders/${orderId}/deny/?user_id=${userId}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": authToken ? `Bearer ${authToken}` : "",
+      },
     }
-    
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    console.error("Error denying order:", error);
-    throw error;
+  );
+
+  if (!response.ok) {
+    throw new Error(await response.text());
+  }
+
+  return await response.json();
+};
+
+
+// Helper function to get auth token - replace with your actual auth implementation
+const getAuthToken = async (user) => {
+  try {
+    return user?.token || null;
+  } catch (e) {
+    console.log("Error getting token:", e);
+    return null;
   }
 };
 
-// Helper function to get auth token - replace with your actual auth implementation
-const getAuthToken = async () => {
-  // In a real app, this would fetch from secure storage
-  // Example for AsyncStorage:
-  // return await AsyncStorage.getItem('authToken');
-  
-  // Example for expo-secure-store:
-  // return await SecureStore.getItemAsync('authToken');
-  
-  // Placeholder - replace with your actual implementation
-  return null; // Replace with your actual auth token retrieval
-};
 
 // OrderCard Component
 const OrderCard = ({ 
@@ -242,49 +220,44 @@ const OrderCard = ({
 
   // Handle order acceptance
   const handleAcceptOrder = async () => {
-    try {
-      setIsAccepting(true);
-      
-      // Call API to accept the order
-      const result = await acceptOrderAPI(order.id, user.id);
-      
-      // Update local state to show order as accepted
-      setIsOrderAccepted(true);
-      
-      // Call the parent callback with the API response data
-      if (onAcceptOrder) {
-        onAcceptOrder(order.id, result);
-      }
-      
-    } catch (error) {
-      console.error("Failed to accept order:", error);
-    } finally {
-      setIsAccepting(false);
-    }
-  };
+  try {
+    setIsAccepting(true);
+
+    const result = await acceptOrderAPI(order.id, userId);
+
+    setLocalStatus('accepted');
+    setIsOrderAccepted(true);
+    setIsTimerExpired(false);
+
+    onAcceptOrder?.(order.id, result);
+
+  } catch (error) {
+    console.error("Failed to accept order:", error);
+  } finally {
+    setIsAccepting(false);
+  }
+};
+
 
   // Handle order denial
   const handleDenyOrder = async () => {
-    try {
-      setIsDenying(true);
-      
-      // Call API to deny the order - which now sets status to 'cancelled'
-      const result = await denyOrderAPI(order.id, user.id);
-      
-      // Hide the card
-      setVisible(false);
-      
-      // Call the parent callback with the API response data
-      if (onDenyOrder) {
-        onDenyOrder(order.id, result);
-      }
-      
-    } catch (error) {
-      console.error("Failed to deny order:", error);
-    } finally {
-      setIsDenying(false);
-    }
-  };
+  try {
+    setIsDenying(true);
+
+    const result = await denyOrderAPI(order.id, userId);
+
+    setLocalStatus('cancelled');
+    setVisible(false);
+
+    onDenyOrder?.(order.id, result);
+
+  } catch (error) {
+    console.error("Failed to deny order:", error);
+  } finally {
+    setIsDenying(false);
+  }
+};
+
 
   // Get UI-friendly status label based on API status
   const getStatusLabel = (status) => {

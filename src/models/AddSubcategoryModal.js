@@ -15,7 +15,7 @@ import {
 import { launchImageLibrary } from 'react-native-image-picker';
 
 // Fix API URL to be consistent throughout the code
-const API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp';
+const API_URL = 'https://39946e6edbbb.ngrok-free.app/ecomapp';
 
 const AddSubcategoryModal = ({ visible, onClose, onSave, category, parentSubcategory }) => {
   const [name, setName] = useState('');

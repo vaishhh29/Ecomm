@@ -56,115 +56,145 @@ const Dashboard = ({ navigation }) => {
     return () => clearInterval(refreshInterval);
   }, []);
 
-  const fetchOrders = async () => {
-    setIsLoading(true);
-    try {
-      const response = await fetch(
-        'https://ec63be551d6f.ngrok-free.app/ecomapp/get_all_order_items/',
-        // 'https://ec63be551d6f.ngrok-free.app/ecomapp/get-orders-by-shopkeeper/?mobile={userMobile}',
-      );
-      
-      if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
-      
-      const data = await response.json();
-      
-      // Process and group orders by order_id
-      const orderMap = {};
-      
-      data.forEach(item => {
-        const orderId = item.order_id;
-        
-        if (!orderMap[orderId]) {
-          orderMap[orderId] = {
-            id: orderId,
-            customerName: `Customer: ${item.user}`,
-            date: new Date(item.order_date).toLocaleDateString('en-US', {
-              day: '2-digit', month: 'short', year: 'numeric'
-            }),
-            time: new Date(item.order_date).toLocaleTimeString('en-US', {
-              hour: '2-digit', minute: '2-digit'
-            }),
-            items: [],
-            total: 0,
-            isPaid: item.status !== 'cancelled',
-            status: item.status,
-            latitude: 11.4475044,
-            longitude: 77.4547062,
-            createdAt: item.order_date
-          };
-        }
-        
-        orderMap[orderId].items.push({
-          name: `${item.product_name} ${item.variation_value}`,
-          quantity: item.quantity,
-          price: parseFloat(item.price) / item.quantity
-        });
-        
-        orderMap[orderId].total += parseFloat(item.price);
+ const fetchOrders = async () => {
+  setIsLoading(true);
+  try {
+    // 1) ALL ORDERS
+    const allOrdersRes = await fetch(
+      "https://39946e6edbbb.ngrok-free.app/ecomapp/get_all_order_items/"
+    );
+    const allOrders = await allOrdersRes.json();
+
+    // 2) SHOPKEEPER ACCEPTED / DENIED LIST
+    const shopRes = await fetch(
+      `https://39946e6edbbb.ngrok-free.app/ecomapp/get-orders-by-shopkeeper/?mobile=${user.mobile}`
+    );
+    const shopkeeperData = await shopRes.json();
+
+    // BUILD MAP (key = id from shopkeeper API)
+    const shopStatusMap = {};
+    shopkeeperData.forEach((item) => {
+      shopStatusMap[String(item.id)] = item.status?.toLowerCase().trim();
+    });
+
+    // GROUP ORDERS
+    const orderMap = {};
+    allOrders.forEach((item) => {
+      const id = String(item.order_id);
+
+      if (!orderMap[id]) {
+        orderMap[id] = {
+          id,
+          createdAt: item.order_date,
+          customerName: item.user_email,
+          items: [],
+          total: 0,
+        };
+      }
+
+      orderMap[id].items.push({
+        name: `${item.product_name} ${item.variation_value}`,
+        quantity: item.quantity,
+        price: item.price
       });
-      
-      const transformedOrders = Object.values(orderMap);
-      const currentTime = new Date().getTime();
-      
-      // Apply UI-friendly status mappings
-      const finalOrders = transformedOrders
-        .map(order => {
-          const creationTime = new Date(order.createdAt).getTime();
-          const elapsedMinutes = (currentTime - creationTime) / (1000 * 60);
-          
-          // Map API statuses to UI statuses for display
-          if (apiToUiStatusMap[order.status]) {
-            order.status = apiToUiStatusMap[order.status];
+
+      orderMap[id].total += item.price;
+    });
+
+    const now = Date.now();
+    const finalOrders = Object.values(orderMap)
+      .map((order) => {
+        const created = new Date(order.createdAt).getTime();
+        const mins = (now - created) / 60000;
+        const days = (now - created) / (1000 * 60 * 60 * 24);
+
+        const shopStatus = shopStatusMap[order.id];
+
+        let status = "new";
+
+        if (shopStatus === "accepted") {
+          status = "accepted";
+        } else if (shopStatus === "denied") {
+          if (days <= 2) status = "denied";
+          else return null;
+        } else {
+          // NOT IN SHOPKEEPER LIST
+          if (mins >= 1) {
+            if (days <= 2) status = "missed";
+            else return null;
+          } else {
+            status = "new";
           }
-          
-          if (order.status === 'pending' && elapsedMinutes < 1) {
-            return { ...order, status: 'new' };
-          }
-          return order;
-        })
-        .filter(order => {
-          if (order.status === 'new') {
-            const creationTime = new Date(order.createdAt).getTime();
-            const elapsedMinutes = (currentTime - creationTime) / (1000 * 60);
-            return elapsedMinutes <= 1;
-          }
-          return true;
-        });
-      
-      setOrders(finalOrders);
-      setIsLoading(false);
-      setRefreshing(false);
-    } catch (error) {
-      console.error('Error fetching orders:', error);
-      setError('Failed to load orders. Please try again later.');
-      setIsLoading(false);
-      setRefreshing(false);
-      setOrders([]);
-    }
-  };
+        }
+
+        return { ...order, status };
+      })
+      .filter(Boolean);
+
+    setOrders(finalOrders);
+  } catch (err) {
+    console.log(err);
+    setOrders([]);
+  } finally {
+    setIsLoading(false);
+    setRefreshing(false);
+  }
+};
+
+
   
   // Update order status on the server
-  const updateOrderStatus = async (orderId, uiStatus) => {
-    try {
-      // Convert UI status to API status
-      const apiStatus = uiToApiStatusMap[uiStatus] || uiStatus;
+  // const updateOrderStatus = async (orderId, uiStatus) => {
+  //   try {
+  //     // Convert UI status to API status
+  //     const apiStatus = uiToApiStatusMap[uiStatus] || uiStatus;
       
-      const response = await fetch(
-        `https://ec63be551d6f.ngrok-free.app/ecomapp/update-order-status/`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ order_id: orderId, status: apiStatus }),
-        }
-      );
+  //     const response = await fetch(
+  //       `https://39946e6edbbb.ngrok-free.app/ecomapp/update-order-status/`,
+  //       {
+  //         method: 'POST',
+  //         headers: { 'Content-Type': 'application/json' },
+  //         body: JSON.stringify({ order_id: orderId, status: apiStatus }),
+  //       }
+  //     );
       
-      if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
-      return await response.json();
-    } catch (error) {
-      console.error('Error updating order status:', error);
-      return { success: true }; // Optimistic UI update
+  //     if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+  //     return await response.json();
+  //   } catch (error) {
+  //     console.error('Error updating order status:', error);
+  //     return { success: true }; // Optimistic UI update
+  //   }
+  // };
+const updateOrderStatus = async (orderId, uiStatus) => {
+  try {
+    const apiStatus = uiToApiStatusMap[uiStatus] || uiStatus;
+
+    const response = await fetch(
+      `https://39946e6edbbb.ngrok-free.app/ecomapp/update-order-status/${orderId}/`,
+      {
+        method: "PATCH",   // <-- REQUIRED
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${user?.token}`, // JWT OK
+          "Accept": "application/json",
+        },
+        body: JSON.stringify({ status: apiStatus }),
+      }
+    );
+
+    if (!response.ok) {
+      console.log("❌ Update Failed – Status:", response.status);
+      const txt = await response.text();
+      console.log("❌ Response Text:", txt);
+      throw new Error(`HTTP error! Status: ${response.status}`);
     }
-  };
+
+    return await response.json();
+  } catch (error) {
+    console.error("❌ Error updating order status:", error);
+    return { success: false };
+  }
+};
 
   const handleAddOrder = (newOrder) => {
     const orderWithStatus = {
@@ -179,7 +209,7 @@ const Dashboard = ({ navigation }) => {
   const handleAcceptOrder = async (orderId, userId) => {
     try {
       await fetch(
-        `https://ec63be551d6f.ngrok-free.app/ecomapp/orders/${orderId}/acceptt/?user_id=${userId}`,
+        `https://39946e6edbbb.ngrok-free.app/ecomapp/orders/${orderId}/acceptt/?user_id=${userId}`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' } }
       );
       
@@ -215,7 +245,7 @@ const Dashboard = ({ navigation }) => {
   const handleOrderExpire = (orderId) => {
     setOrders(orders.filter(order => order.id !== orderId));
     fetch(
-      `https://ec63be551d6f.ngrok-free.app/ecomapp/update-order-status/`,
+      `https://39946e6edbbb.ngrok-free.app/ecomapp/update-order-status/`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -313,7 +343,7 @@ const Dashboard = ({ navigation }) => {
   const getSortedOrders = (ordersToSort) => {
     const statusPriority = {
       'new': 1, 'pending': 2, 'accepted': 3, 'delivery': 4,
-      'store': 5, 'completed': 6, 'cancelled': 7
+      'store': 5, 'completed': 6, 'cancelled': 7,'missed': 8, 
     };
     return [...ordersToSort].sort((a, b) => {
       const statusDiff = statusPriority[a.status] - statusPriority[b.status];
@@ -489,6 +519,32 @@ const Dashboard = ({ navigation }) => {
                     <OrderCard 
                       key={order.id} 
                       order={order} 
+                      navigation={navigation}
+                      onTakeDelivery={handleTakeDelivery}
+                      onTakeOnStore={handleTakeOnStore}
+                      onCancelOrder={handleCancelOrder}
+                      onAcceptOrder={handleAcceptOrder}
+                      onExpire={handleOrderExpire}
+                      getEmoji={getEmoji}
+                    />
+                  ))
+                }
+              </View>
+            )}
+            {/* Missed Orders Section */}
+            {sortedFilteredOrders.filter(order => order.status === 'missed').length > 0 && (
+              <View style={styles.orderSection}>
+                <View style={styles.sectionHeader}>
+                  <Text style={styles.sectionEmoji}>❌</Text>
+                  <Text style={styles.orderSectionTitle}>Missed Orders</Text>
+                </View>
+            
+                {sortedFilteredOrders
+                  .filter(order => order.status === 'missed')
+                  .map(order => (
+                    <OrderCard 
+                      key={order.id}
+                      order={order}
                       navigation={navigation}
                       onTakeDelivery={handleTakeDelivery}
                       onTakeOnStore={handleTakeOnStore}

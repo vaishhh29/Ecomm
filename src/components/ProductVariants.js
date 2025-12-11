@@ -12,9 +12,11 @@ import {
 import Header from '../components/Header';
 import AddVariationModal from '../models/AddVariationModal';
 import { useNavigation } from '@react-navigation/native';
+import { useAuth } from '../context/AuthContext';
+
 
 // API URL constant
-const API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp';
+const API_URL = 'https://39946e6edbbb.ngrok-free.app/ecomapp';
 
 const ProductVariant = ({ route }) => {
   const navigation = useNavigation();
@@ -29,6 +31,9 @@ const ProductVariant = ({ route }) => {
   // Modal state
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedVariation, setSelectedVariation] = useState(null);
+  // Auth context for authenticated fetches
+  const { authFetch } = useAuth();
+
 
   useEffect(() => {
     // Fetch full product details first
@@ -49,11 +54,12 @@ const ProductVariant = ({ route }) => {
         const data = await response.json();
         console.log(`Fetched product details for ${initialProduct.id}:`, data);
         
-        setProduct(data);
+        setProduct({...data, isActive: data.is_active});
+
       } catch (err) {
         console.error('Error fetching product details:', err);
         // If we can't fetch details, use the initial product data
-        setProduct(initialProduct);
+        setProduct({...initialProduct, isActive: initialProduct.is_active});
       } finally {
         setLoadingProductDetails(false);
         // After product details are fetched, get variations
@@ -97,6 +103,69 @@ const ProductVariant = ({ route }) => {
     }
   }, [initialProduct]);
 
+//   const toggleActiveStatus = async () => {
+//   try {
+//     const newStatus = !product.isActive;
+
+//     setProduct(prev => ({ ...prev, isActive: newStatus }));
+
+//     const response = await fetch(`${API_URL}/products/${product.id}/`, {
+//       method: 'PATCH',
+//       headers: {
+//         'Content-Type': 'application/json',
+//       },
+//       body: JSON.stringify({
+//         is_active: newStatus
+//       })
+//     });
+
+//     if (!response.ok) {
+//       const text = await response.text();
+//       throw new Error(text);
+//     }
+
+//   } catch (err) {
+//     console.error(err);
+//     Alert.alert('Error', 'Failed to update status');
+
+//     setProduct(prev => ({ ...prev, isActive: !prev.isActive }));
+//   }
+// };
+
+   const toggleActiveStatus = async () => {
+    try {
+      const newStatus = !product.isActive;
+  
+      setProduct(prev => ({
+        ...prev,
+        isActive: newStatus
+      }));
+  
+      const response = await authFetch(`${API_URL}/products/${product.id}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          is_active: newStatus
+        })
+      });
+  
+      if (!response || !response.ok) {
+        const text = await response.text();
+        throw new Error(text);
+      }
+  
+    } catch (err) {
+      console.error(err);
+      Alert.alert('Error', 'Failed to update status');
+  
+      setProduct(prev => ({
+        ...prev,
+        isActive: !prev.isActive
+      }));
+    }
+  };
+
+
+   
   // Handle variation selection - now opens edit modal
   const handleVariationSelect = (variation) => {
     setSelectedVariation(variation);
@@ -181,17 +250,23 @@ const ProductVariant = ({ route }) => {
             {product.category} {product.subcategory ? `› ${product.subcategory}` : ''}
           </Text>
           
-          <View style={[
-            styles.statusBadge, 
-            product.is_active ? styles.activeBadge : styles.inactiveBadge
-          ]}>
-            <Text style={[
-              styles.statusText,
-              product.is_active ? styles.activeStatusText : styles.inactiveStatusText
-            ]}>
-              {product.is_active ? 'Active' : 'Inactive'}
+          <TouchableOpacity
+            onPress={toggleActiveStatus}
+            style={[
+              styles.statusBadge,
+              product.isActive? styles.activeBadge : styles.inactiveBadge
+            ]}
+          >
+            <Text
+              style={[
+                styles.statusText,
+                product.isActive? styles.activeStatusText : styles.inactiveStatusText
+              ]}
+            >
+              {product.isActive? 'Active' : 'Inactive'}
             </Text>
-          </View>
+          </TouchableOpacity>
+          
         </View>
       </View>
       

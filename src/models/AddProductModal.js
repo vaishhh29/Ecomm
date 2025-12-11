@@ -18,7 +18,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { useAuth } from '../context/AuthContext';
 
 // Fix API URL to be consistent throughout the code
-const API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp';
+const API_URL = 'https://39946e6edbbb.ngrok-free.app/ecomapp';
 
 const AddProductModal = ({ visible, onClose, onSave, categories, defaultCategory }) => {
   const [productName, setProductName] = useState('');
@@ -240,49 +240,89 @@ const handleSave = async () => {
   // Fetch profiles and filter by user ID to get the profile ID (shop_id)
   const profilesResponse = await fetch(`${API_URL}/profiles/`);
   const profiles = await profilesResponse.json();
-  const userProfile = profiles.find(profile => String(profile.employee) === user.id);
+  // Debug logs
+console.log("🔍 Authenticated user:", user);
+console.log("🔍 Profiles fetched from API:", profiles);
 
-  if (!userProfile) {
-    Alert.alert("Error", "No matching profile found for the authenticated user.");
-    return;
-  }
+const userProfile = profiles.find(profile => {
+  const profileEmployee = String(profile.employee)?.trim();
+  const currentUserId = String(user.id)?.trim();
+
+  console.log(`Comparing profile.employee ${profileEmployee} with user.id ${currentUserId}`);
+  return profileEmployee === currentUserId;
+});
+
+console.log("🔍 Matched user profile:", userProfile);
+
+if (!userProfile) {
+  Alert.alert("Error", "No matching profile found for the authenticated user.");
+  return;
+}
 
   const shopId = userProfile.id; // Assuming the profile ID is the shop_id
 
-  // Prepare FormData
   const formData = new FormData();
+
   formData.append('name', productName);
   formData.append('price', parseFloat(originalPrice));
   formData.append('discount_price', discountPrice ? parseFloat(discountPrice) : parseFloat(originalPrice));
-  formData.append('description', description);
-  formData.append('category_write', category);
-  formData.append('parent_subcategory_id', parentSubcategory);
-  formData.append('subcategory_id', subcategory || '');
+  formData.append('description', description || '');
+  formData.append('category_write', Number(category));
+  formData.append('subcategory_write', Number(subcategory));
+  if(parentSubcategory) formData.append('subcategory_id', Number(parentSubcategory));
   formData.append('is_active', isActive ? 'true' : 'false');
-  formData.append('brand', brand);
-  formData.append('warranty', warranty);
-  formData.append('return_policy', returnPolicy);
+  formData.append('brand', brand || '');
+  formData.append('warranty', warranty || '');
+  formData.append('return_policy', returnPolicy || '');
   formData.append('shop_id', shopId);
-
-  // Append image as file
-  if (image) {
-    const fileName = image.split('/').pop(); // Extract the filename from the URI
+  
+  if(image) {
+    const fileName = image.split('/').pop();
     const fileExtension = fileName.split('.').pop().toLowerCase();
-    let fileType = 'image/jpeg'; // Default to JPEG
-
-    // Determine the MIME type based on the file extension
-    if (fileExtension === 'png') {
-      fileType = 'image/png';
-    } else if (fileExtension === 'jpg' || fileExtension === 'jpeg') {
-      fileType = 'image/jpeg';
-    }
-
-    formData.append('image', {
-      uri: image,
-      name: fileName,
-      type: fileType,
-    });
+    let fileType = 'image/jpeg';
+    if(fileExtension === 'png') fileType = 'image/png';
+  
+    const uri = image.startsWith('file://') ? image : 'file://' + image;
+    formData.append('image', { uri, name: fileName, type: fileType });
   }
+
+//   // Prepare FormData
+//   const formData = new FormData();
+//   formData.append('name', productName);
+//   formData.append('price', parseFloat(originalPrice));
+//   formData.append('discount_price', discountPrice ? parseFloat(discountPrice) : parseFloat(originalPrice));
+//   formData.append('description', description);
+//   formData.append('category_write', parseInt(category));
+//   formData.append('parent_subcategory_id', parentSubcategory);
+//   formData.append('subcategory_id', subcategory || '');
+//   formData.append('is_active', isActive ? 'true' : 'false');
+//   formData.append('brand', brand);
+//   formData.append('warranty', warranty);
+//   formData.append('return_policy', returnPolicy);
+//   formData.append('shop_id', shopId);
+
+//  // Append image as file
+// if (image) {
+//   const fileName = image.split('/').pop(); // Extract filename
+//   const fileExtension = fileName.split('.').pop().toLowerCase();
+//   let fileType = 'image/jpeg'; // Default MIME
+
+//   if (fileExtension === 'png') {
+//     fileType = 'image/png';
+//   } else if (fileExtension === 'jpg' || fileExtension === 'jpeg') {
+//     fileType = 'image/jpeg';
+//   }
+
+//   // Ensure Android URI starts with file://
+//   const uri = image.startsWith('file://') ? image : 'file://' + image;
+
+//   formData.append('image', {
+//     uri,
+//     name: fileName,
+//     type: fileType,
+//   });
+// }
+
 
   try {
     const response = await fetch(`${API_URL}/products/`, {

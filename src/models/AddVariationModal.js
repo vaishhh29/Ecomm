@@ -16,7 +16,7 @@ import {
 import { Picker } from '@react-native-picker/picker';
 
 // API URL constant
-const API_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp';
+const API_URL = 'https://39946e6edbbb.ngrok-free.app/ecomapp';
 
 const AddVariationModal = ({ 
   visible, 
@@ -102,78 +102,78 @@ const AddVariationModal = ({
   };
 
   const handleSubmit = async () => {
-    if (!validateForm()) {
-      return;
+  if (!validateForm()) return;
+
+  setLoading(true);
+
+  try {
+    const apiData = {
+      ...formData,
+      price: parseFloat(formData.price),
+      offer_price: parseFloat(formData.offer_price),
+      stock: parseInt(formData.stock),
+      product: productId,
+    };
+
+    let response;
+
+    if (existingVariation) {
+      response = await fetch(
+        `${API_URL}/products/${productId}/variations/${existingVariation.id}/`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(apiData),
+        }
+      );
+    } else {
+      response = await fetch(
+        `${API_URL}/products/${productId}/variations/`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(apiData),
+        }
+      );
     }
-    
-    setLoading(true);
-    
+
+    // 🔥 READ RAW RESPONSE
+    const raw = await response.text();
+    console.log("RAW API RESPONSE:", raw);
+
+    // If response is not OK → show raw error
+    if (!response.ok) {
+      throw new Error(`API Error ${response.status}: ${raw}`);
+    }
+
+    // 🔥 Try JSON parse safely
+    let result;
     try {
-      // Format data for API
-      const apiData = {
-        ...formData,
-        price: parseFloat(formData.price),
-        offer_price: parseFloat(formData.offer_price),
-        stock: parseInt(formData.stock),
-        product: productId
-      };
-      
-      let response;
-      
-      if (existingVariation) {
-        // Update existing variation
-        response = await fetch(`${API_URL}/variations/${existingVariation.id}/`, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(apiData)
-        });
-      } else {
-        // Create new variation
-        response = await fetch(`${API_URL}/products/${productId}/variations/`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(apiData)
-        });
-      }
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Something went wrong');
-      }
-      
-      const result = await response.json();
-      
-      // Show success message
-      Alert.alert(
-        existingVariation ? "Variation Updated" : "Variation Added",
-        existingVariation 
-          ? `The variation has been updated successfully.` 
-          : `New variation "${formData.value}" has been added to product.`,
-        [{ text: "OK" }]
-      );
-      
-      // Call success callback to refresh parent component
-      if (onSuccess) {
-        onSuccess(result);
-      }
-      
-      // Close modal
-      onClose();
-      
-    } catch (error) {
-      console.error('Error saving variation:', error);
-      Alert.alert(
-        "Error",
-        error.message || "Failed to save variation. Please try again later."
-      );
-    } finally {
-      setLoading(false);
+      result = JSON.parse(raw);
+    } catch (err) {
+      console.log("JSON parse failed. Server returned:", raw);
+      throw new Error("Invalid JSON returned from server: " + raw);
     }
-  };
+
+    // SUCCESS
+    Alert.alert(
+      existingVariation ? "Variation Updated" : "Variation Added",
+      existingVariation
+        ? "The variation has been updated successfully."
+        : `New variation "${formData.value}" added.`,
+      [{ text: "OK" }]
+    );
+
+    if (onSuccess) onSuccess(result);
+    onClose();
+
+  } catch (error) {
+    console.error("Error saving variation:", error);
+    Alert.alert("Error", error.message || "Failed to save variation.");
+  } finally {
+    setLoading(false);
+  }
+};
 
   const variationTypes = [
     { label: 'Weight', value: 'weight' },

@@ -32,10 +32,10 @@ const ProductCard = ({ product, onPress }) => {
       <View style={styles.productStatus}>
         <View style={[
           styles.statusIndicator, 
-          { backgroundColor: product.isActive ? '#2e8b57' : '#d9534f' }
+          { backgroundColor: product.isActive? '#2e8b57' : '#d9534f' }
         ]} />
         <Text style={styles.statusText}>
-          {product.isActive ? 'Active' : 'Inactive'}
+          {product.isActive? 'Active' : 'Inactive'}
         </Text>
       </View>
     </TouchableOpacity>

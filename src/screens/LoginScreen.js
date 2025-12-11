@@ -31,7 +31,7 @@ const LoginScreen = ({ navigation }) => {
         navigation.replace('DashboardScreen');
       } else {
         Alert.alert('Login Failed', 'Invalid credentials. Please try again.');
-        console.error('Login failed:', data.message);
+        console.error('Login failed: Invalid credentials');
       }
     } catch (error) {
       Alert.alert('Error', 'Network error. Please check your connection and try again.');

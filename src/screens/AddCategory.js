@@ -19,14 +19,14 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { useAuth } from '../context/AuthContext';
 
 
-const BASE_URL = 'https://ec63be551d6f.ngrok-free.app/ecomapp';
+const BASE_URL = 'https://39946e6edbbb.ngrok-free.app/ecomapp';
 const DEFAULT_IMAGE = 'https://via.placeholder.com/150';
 
 const CategoryCard = ({ category, onPress, onToggleStatus }) => {
   // Format the image URL correctly
   const imageUrl = category.image 
     ? (category.image.startsWith('/media') 
-        ? `https://ec63be551d6f.ngrok-free.app/${category.image}` 
+        ? `https://39946e6edbbb.ngrok-free.app/${category.image}` 
         : category.image)
     : DEFAULT_IMAGE;
 
@@ -403,6 +403,7 @@ const fetchProfile = async () => {
 
     console.log("📋 All profiles:", profiles);
     console.log("👤 Current user:", user);
+    console.log("User details - id:", user?.id, "mobile:", user?.mobile, "email:", user?.email, "username:", user?.username);
 
     if (!user) {
       console.warn("⚠️ User not available");
@@ -411,27 +412,62 @@ const fetchProfile = async () => {
 
     let matchedProfile = null;
 
-    // Try matching by phone number (most reliable)
+    // Try matching by phone number with detailed logging
     if (user.mobile) {
       const userPhone = String(user.mobile).replace(/\D/g, '').slice(-10);
+      console.log("🔍 Matching by phone - userPhone (normalized):", userPhone);
+      
+      profiles.forEach((p, idx) => {
+        const profilePhone = String(p.phone_number || '').replace(/\D/g, '').slice(-10);
+        console.log(`Profile ${idx}: phone_number="${p.phone_number}" -> normalized="${profilePhone}" (match: ${profilePhone === userPhone})`);
+      });
+
       matchedProfile = profiles.find(p => {
         const profilePhone = String(p.phone_number || '').replace(/\D/g, '').slice(-10);
         return profilePhone === userPhone;
       });
+      
+      if (matchedProfile) {
+        console.log("✅ Matched by phone");
+      }
     }
 
-    // Fallback: try matching by email
+    // Fallback: try matching by email with detailed logging
     if (!matchedProfile && user.email) {
+      const userEmail = String(user.email).toLowerCase();
+      console.log("🔍 Matching by email - userEmail:", userEmail);
+      
+      profiles.forEach((p, idx) => {
+        const profileEmail = String(p.email || '').toLowerCase();
+        console.log(`Profile ${idx}: email="${p.email}" -> lowercase="${profileEmail}" (match: ${profileEmail === userEmail})`);
+      });
+
       matchedProfile = profiles.find(p =>
-        String(p.email).toLowerCase() === String(user.email).toLowerCase()
+        String(p.email || '').toLowerCase() === userEmail
       );
+      
+      if (matchedProfile) {
+        console.log("✅ Matched by email");
+      }
     }
 
     // Fallback: try matching by username
     if (!matchedProfile && user.username) {
+      const userUsername = String(user.username).toLowerCase();
+      console.log("🔍 Matching by username - userUsername:", userUsername);
+      
+      profiles.forEach((p, idx) => {
+        const profileShop = String(p.shop_name || '').toLowerCase();
+        console.log(`Profile ${idx}: shop_name="${p.shop_name}" -> lowercase="${profileShop}" (includes: ${profileShop.includes(userUsername)})`);
+      });
+
       matchedProfile = profiles.find(p =>
-        String(p.shop_name).toLowerCase().includes(String(user.username).toLowerCase())
+        String(p.shop_name || '').toLowerCase().includes(userUsername)
       );
+      
+      if (matchedProfile) {
+        console.log("✅ Matched by username");
+      }
     }
 
     if (matchedProfile) {
@@ -439,13 +475,11 @@ const fetchProfile = async () => {
       console.log("🆔 Profile ID (shop):", matchedProfile.id);
       console.log("📂 Category Details:", matchedProfile.category_details);
       
-      // Extract category ID from category_details
       const categoryId = matchedProfile.category_details?.id;
       if (categoryId) {
         console.log("🎯 Category ID from profile:", categoryId);
-        setShopId(matchedProfile.id); // shop/profile id
+        setShopId(matchedProfile.id);
         
-        // Filter categories to show only the one that matches
         setCategories(prevCats => 
           prevCats.filter(cat => cat.id === categoryId)
         );
@@ -453,10 +487,11 @@ const fetchProfile = async () => {
         console.warn("⚠️ No category_details.id found in profile");
       }
     } else {
-      console.warn("⚠️ No matching profile found");
-      console.log("User data:", { id: user.id, mobile: user.mobile, email: user.email });
-      console.log("Profile sample:", profiles[0] ? Object.keys(profiles[0]) : "no profiles");
-      Alert.alert("Info", "Shop profile not found. Check with admin.");
+      console.warn("⚠️ No matching profile found after all attempts");
+      console.log("User fields available:", { id: user.id, mobile: user.mobile, email: user.email, username: user.username });
+      console.log("Profile[0] sample keys:", profiles[0] ? Object.keys(profiles[0]) : "no profiles");
+      console.log("Profile[0] sample:", profiles[0]);
+      Alert.alert("Info", "Shop profile not found. Check console logs.");
     }
   } catch (error) {
     console.error("❌ Failed to fetch profile data:", error);
